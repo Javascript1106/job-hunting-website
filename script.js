@@ -3002,6 +3002,7 @@ async function useCurrentJobLocation() {
       "Location sharing is not supported by this browser.",
       true
     );
+    setApproximateLocationFallbackVisible(true);
     return;
   }
 
@@ -3010,6 +3011,7 @@ async function useCurrentJobLocation() {
       "Location sharing requires a secure page. Open PathForge from its local http://127.0.0.1 address or an HTTPS website.",
       true
     );
+    setApproximateLocationFallbackVisible(true);
     return;
   }
 
@@ -3019,6 +3021,7 @@ async function useCurrentJobLocation() {
       "Location access is blocked for PathForge in your browser. Allow location for this site, then try again—or enter a city, state, or ZIP code.",
       true
     );
+    setApproximateLocationFallbackVisible(true);
     return;
   }
 

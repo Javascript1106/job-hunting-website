@@ -12,7 +12,7 @@ from urllib.parse import urlsplit
 
 
 PROJECT_ROOT = Path(__file__).resolve().parent
-ASSET_VERSION = "20261108-v146"
+ASSET_VERSION = "20261108-v147"
 
 
 class MarkupInspector(HTMLParser):
@@ -165,6 +165,14 @@ class FrontendContractTests(unittest.TestCase):
         self.assertIn("function useApproximateJobLocation()", self.script)
         self.assertIn('"https://ipwho.is/?fields=', self.script)
         self.assertIn('referrerPolicy: "no-referrer"', self.script)
+        location_function = self.script[
+            self.script.index("async function useCurrentJobLocation()"):
+            self.script.index("function isUnitedStatesJobLocation")
+        ]
+        self.assertGreaterEqual(
+            location_function.count("setApproximateLocationFallbackVisible(true)"),
+            4,
+        )
 
     def test_hourly_pay_uses_consistent_currency_precision(self):
         self.assertIn("function formatSalaryAmount(amount, period)", self.script)
