@@ -3051,7 +3051,9 @@ async function useCurrentJobLocation() {
       `${nearestPlace.placeName}, ${nearestPlace.stateCode}`;
 
     filterJobs();
-    updateJobLocationStatus("");
+    updateJobLocationStatus(
+      `Using your current location: ${nearestPlace.placeName}, ${nearestPlace.stateCode}.`
+    );
     setApproximateLocationFallbackVisible(false);
   } catch (error) {
     sharedJobLocation = null;
