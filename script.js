@@ -3737,7 +3737,11 @@ function getServerJobSearchParameters(offset = 0) {
   const parameters = new URLSearchParams({
     query: document.getElementById("jobSearchInput")?.value.trim() || "",
     query_mode: document.getElementById("queryModeFilter")?.value || "broad",
-    location: sharedJobLocation ? "" : (document.getElementById("locationSearchInput")?.value.trim() || ""),
+    // Send the visible city/state even when coordinates are available. The
+    // server can narrow the catalog to that state before the browser applies
+    // the private coordinate-radius check. Coordinates still never leave the
+    // browser.
+    location: document.getElementById("locationSearchInput")?.value.trim() || "",
     location_scope: PATHFORGE_CATALOG_SCOPE,
     location_mode: document.getElementById("locationMatchFilter")?.value || "nearby",
     category: document.getElementById("categoryFilter")?.value || "all",

@@ -12,7 +12,7 @@ from urllib.parse import urlsplit
 
 
 PROJECT_ROOT = Path(__file__).resolve().parent
-ASSET_VERSION = "20261108-v148"
+ASSET_VERSION = "20261108-v149"
 
 
 class MarkupInspector(HTMLParser):
@@ -205,6 +205,11 @@ class FrontendContractTests(unittest.TestCase):
                 )
         self.assertIn('input[name="jobExclusion"]:checked', self.script)
         self.assertIn("exclusions: [...document.querySelectorAll", self.script)
+        self.assertNotIn('location: sharedJobLocation ? ""', self.script)
+        self.assertIn(
+            'location: document.getElementById("locationSearchInput")?.value.trim() || ""',
+            self.script,
+        )
 
     def test_local_page_links_and_assets_exist(self):
         for page in PROJECT_ROOT.glob("*.html"):
