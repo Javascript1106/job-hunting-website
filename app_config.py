@@ -58,7 +58,7 @@ async def apply_security_headers(
         "default-src 'self'; base-uri 'self'; object-src 'none'; "
         "frame-ancestors 'none'; form-action 'self'; "
         "img-src 'self' data: https:; style-src 'self' 'unsafe-inline'; "
-        "script-src 'self'; connect-src 'self'"
+        "script-src 'self'; connect-src 'self' https://ipwho.is"
     )
     private_prefixes = (
         "/account", "/profile", "/applications", "/messages",

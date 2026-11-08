@@ -2882,6 +2882,63 @@ function updateJobLocationStatus(message, isError = false) {
   status.classList.toggle("location-error", isError);
 }
 
+function setApproximateLocationFallbackVisible(visible) {
+  const fallback = document.getElementById("approximateLocationFallback");
+  if (fallback) fallback.hidden = !visible;
+}
+
+async function useApproximateJobLocation() {
+  const button = document.getElementById("useApproximateLocationButton");
+  const locationInput = document.getElementById("locationSearchInput");
+  if (!button || !locationInput) return;
+
+  button.disabled = true;
+  button.setAttribute("aria-busy", "true");
+  button.textContent = "Finding approximate location...";
+  updateJobLocationStatus("Requesting an approximate city-level location...");
+
+  try {
+    const response = await fetch(
+      "https://ipwho.is/?fields=success,country_code,city,region_code,latitude,longitude,message",
+      { cache: "no-store", referrerPolicy: "no-referrer" }
+    );
+    if (!response.ok) throw new Error(`Approximate location returned HTTP ${response.status}.`);
+    const result = await response.json();
+    if (!result.success) throw new Error(result.message || "Approximate location was unavailable.");
+    if (String(result.country_code || "").toUpperCase() !== "US") {
+      throw new Error("The approximate location was outside the United States.");
+    }
+    const city = String(result.city || "").trim();
+    const region = String(result.region_code || "").trim().toUpperCase();
+    if (!city || !/^[A-Z]{2}$/.test(region)) {
+      throw new Error("The approximate city or state was unavailable.");
+    }
+
+    const latitude = Number(result.latitude);
+    const longitude = Number(result.longitude);
+    sharedJobLocation = Number.isFinite(latitude) && Number.isFinite(longitude)
+      ? { latitude, longitude }
+      : null;
+    locationInput.value = `${city}, ${region}`;
+    setApproximateLocationFallbackVisible(false);
+    updateJobLocationStatus(
+      `Using approximate location: ${city}, ${region}. You can edit it before searching.`
+    );
+    filterJobs();
+  } catch (error) {
+    sharedJobLocation = null;
+    updateJobLocationStatus(
+      "Approximate location could not be detected. Enter a city, state, or ZIP code instead.",
+      true
+    );
+    console.error("Approximate location failed:", error);
+  } finally {
+    button.disabled = false;
+    button.removeAttribute("aria-busy");
+    button.textContent = "Use approximate location";
+  }
+}
+
 function locationRequestTimeoutError() {
   const error = new Error("Location permission did not finish in time.");
   error.name = "LocationRequestTimeout";
@@ -2968,6 +3025,7 @@ async function useCurrentJobLocation() {
   button.disabled = true;
   button.setAttribute("aria-busy", "true");
   button.textContent = "Finding location...";
+  setApproximateLocationFallbackVisible(false);
   updateJobLocationStatus(
     "Waiting for location permission. Your coordinates stay on this device."
   );
@@ -2991,6 +3049,7 @@ async function useCurrentJobLocation() {
 
     filterJobs();
     updateJobLocationStatus("");
+    setApproximateLocationFallbackVisible(false);
   } catch (error) {
     sharedJobLocation = null;
     const permissionDenied = error?.code === 1;
@@ -3007,6 +3066,7 @@ async function useCurrentJobLocation() {
           : "Your location could not be detected. Enter a city, state, or ZIP code instead.",
       true
     );
+    setApproximateLocationFallbackVisible(true);
   } finally {
     button.disabled = false;
     button.removeAttribute("aria-busy");
@@ -4459,6 +4519,8 @@ window.onload = function() {
   const locationSearchInput = document.getElementById("locationSearchInput");
   const useCurrentLocationButton =
     document.getElementById("useCurrentLocationButton");
+  const useApproximateLocationButton =
+    document.getElementById("useApproximateLocationButton");
   const additionalFilters = [
     "queryModeFilter",
     "employmentTypeFilter",
@@ -4528,6 +4590,13 @@ window.onload = function() {
     useCurrentLocationButton.addEventListener(
       "click",
       useCurrentJobLocation
+    );
+  }
+
+  if (useApproximateLocationButton) {
+    useApproximateLocationButton.addEventListener(
+      "click",
+      useApproximateJobLocation
     );
   }
 

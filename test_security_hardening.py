@@ -36,6 +36,7 @@ class SecurityHeaderTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(response.headers["x-content-type-options"], "nosniff")
         self.assertEqual(response.headers["x-frame-options"], "DENY")
         self.assertIn("frame-ancestors 'none'", response.headers["content-security-policy"])
+        self.assertIn("connect-src 'self' https://ipwho.is", response.headers["content-security-policy"])
         self.assertIn("camera=()", response.headers["permissions-policy"])
         self.assertEqual(response.headers["cross-origin-opener-policy"], "same-origin")
 

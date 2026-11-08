@@ -1711,6 +1711,37 @@ main section[id] {
   color: #991b1b;
 }
 
+.approximate-location-fallback {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .65rem 1rem;
+  margin: -10px 0 22px;
+  padding: .85rem 1rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  background: #f8fafc;
+}
+
+.approximate-location-fallback[hidden] { display: none; }
+
+.approximate-location-fallback button {
+  flex: 0 0 auto;
+  min-height: 42px;
+  padding: .55rem .85rem;
+  border: 1px solid #2563eb;
+  border-radius: 8px;
+  background: #fff;
+  color: #174ea6;
+  font-weight: 800;
+}
+
+.approximate-location-fallback small {
+  flex: 1 1 320px;
+  color: #475569;
+  line-height: 1.45;
+}
+
 .reset-job-filters {
   background: #e5e7eb;
   color: #1f2937;

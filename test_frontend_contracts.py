@@ -12,7 +12,7 @@ from urllib.parse import urlsplit
 
 
 PROJECT_ROOT = Path(__file__).resolve().parent
-ASSET_VERSION = "20261103-v145"
+ASSET_VERSION = "20261108-v146"
 
 
 class MarkupInspector(HTMLParser):
@@ -161,6 +161,10 @@ class FrontendContractTests(unittest.TestCase):
         self.assertIn("if (!window.isSecureContext)", self.script)
         self.assertIn('permissionDenied && permissionState === "granted"', self.script)
         self.assertIn("Turn on Windows Location services", self.script)
+        self.assertIn('id="useApproximateLocationButton"', self.jobs)
+        self.assertIn("function useApproximateJobLocation()", self.script)
+        self.assertIn('"https://ipwho.is/?fields=', self.script)
+        self.assertIn('referrerPolicy: "no-referrer"', self.script)
 
     def test_hourly_pay_uses_consistent_currency_precision(self):
         self.assertIn("function formatSalaryAmount(amount, period)", self.script)
