@@ -8,6 +8,19 @@ from job_sources import common
 
 
 class JobSourceCommonTests(unittest.TestCase):
+    def test_prepare_record_preserves_distinct_direct_application_link(self):
+        raw_job = {
+            "title": "Cashier", "company": "Example", "location": "Orem, UT",
+            "description": "Help customers.", "experience": "Entry-level",
+            "category": "Retail", "source": "Example", "external_job_id": "123",
+            "source_url": "https://example.com/jobs/123",
+            "application_url": "https://apply.example.com/jobs/123",
+            "last_verified_at": "2026-11-09T12:00:00Z",
+        }
+        prepared = common.prepare_record(raw_job)
+        self.assertEqual(prepared["source_url"], raw_job["source_url"])
+        self.assertEqual(prepared["application_url"], raw_job["application_url"])
+
     def test_fetch_json_retries_rate_limit_and_honors_retry_after(self):
         limited = HTTPError(
             "https://api.example.com/jobs",

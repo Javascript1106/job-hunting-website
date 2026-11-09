@@ -12,7 +12,8 @@ class JobOpportunitiesSourceTests(unittest.TestCase):
         return {"id": "joa-123", "title": "Retail Team Member", "company": "Example Store",
                 "city": "Orem", "region": "UT", "country": "US", "remote": "on_site",
                 "employment_type": "Part-time", "description": "Help customers. Must be able to work weekends.",
-                "apply_url": "https://example.com/jobs/123", "posted_at": "2026-11-08T12:00:00Z",
+                "apply_url": "https://apply.example.com/jobs/123", "canonical_url": "https://example.com/jobs/123",
+                "posted_at": "2026-11-08T12:00:00Z",
                 "last_verified_at": "2026-11-09T12:00:00Z", "salary_min": 15, "salary_max": 18,
                 "salary_currency": "USD", "salary_period": "hour"}
 
@@ -28,6 +29,8 @@ class JobOpportunitiesSourceTests(unittest.TestCase):
         self.assertEqual(jobs[0]["location"], "Orem, UT")
         self.assertEqual(jobs[0]["pay"], "USD 15–18/hour")
         self.assertFalse(jobs[0]["is_remote"])
+        self.assertEqual(jobs[0]["application_url"], "https://apply.example.com/jobs/123")
+        self.assertEqual(jobs[0]["source_url"], "https://example.com/jobs/123")
         request_url = fetch.call_args_list[1].args[0]
         self.assertNotIn("secret", request_url)
         self.assertIn("country=US", request_url)

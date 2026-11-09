@@ -434,6 +434,8 @@ def validate_record(job):
         )
     if not valid_https_url(job["source_url"]):
         raise ValueError("source_url must be an HTTPS URL")
+    if job.get("application_url") and not valid_https_url(job["application_url"]):
+        raise ValueError("application_url must be an HTTPS URL")
     if job.get("is_remote") not in (True, False, None):
         raise ValueError("is_remote must be true, false, or null")
     minimum = job.get("salary_min")
@@ -460,7 +462,7 @@ def prepare_record(raw_job):
         "pay": pay_text(job),
         "schedule": job.get("employment_type") or "Not listed",
         "application_method": "employer_website",
-        "application_url": job["source_url"],
+        "application_url": job.get("application_url") or job["source_url"],
         "employer_id": None,
         "status": "active",
         "verification_status": "verified",

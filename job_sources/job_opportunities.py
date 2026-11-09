@@ -74,7 +74,8 @@ def fetch_jobs(configuration):
         for job in page_jobs:
             external_id = str(job.get("id") or "").strip()
             title, company = plain_text(job.get("title")), plain_text(job.get("company"))
-            application_url = str(job.get("canonical_url") or job.get("apply_url") or "").strip()
+            application_url = str(job.get("apply_url") or job.get("canonical_url") or "").strip()
+            source_url = str(job.get("canonical_url") or application_url).strip()
             if (job.get("remote") == "remote" or not external_id or external_id in seen_ids
                     or not title or not company or not application_url):
                 continue
@@ -96,7 +97,7 @@ def fetch_jobs(configuration):
                 "category": classify_category(title, [job.get("category")]),
                 "application_method": "Apply on employer site", "application_url": application_url,
                 "employer_id": None, "status": "active", "source": source,
-                "external_job_id": external_id, "source_url": application_url,
+                "external_job_id": external_id, "source_url": source_url,
                 "posted_at": job.get("posted_at") or job.get("first_seen_at"),
                 "expires_at": job.get("expires_at"), "application_deadline": job.get("expires_at"),
                 "last_verified_at": verified_at, "employment_type": employment_type,

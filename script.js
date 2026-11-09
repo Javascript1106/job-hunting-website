@@ -2481,7 +2481,7 @@ const ApplicationService = {
           type="button"
           data-action="open-employer-website"
         >
-          Open Employer Job Posting
+          Open Application Page
         </button>
 
         <button
@@ -2518,8 +2518,9 @@ const ApplicationService = {
     openApplicationDialog(
       "Did you finish applying?",
       `
-        If you initially see a company banner or general careers header,
-        scroll down on the employer's page to find the job posting.
+        PathForge opens the most direct application link supplied by the
+        employer or listing source. Some employers still open at the top of
+        a posting, so you may occasionally need to scroll to the application.
 
         When you return, choose Yes, I Applied if you submitted the
         employer's application. PathForge will add it to Applications,
