@@ -505,10 +505,18 @@ function formatApplicationDeadline(deadline) {
     return "";
   }
 
-  const parsedDate = new Date(`${deadline}T00:00:00`);
+  const rawValue = String(deadline).trim();
+  const dateMatch = rawValue.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  const parsedDate = dateMatch
+    ? new Date(
+        Number(dateMatch[1]),
+        Number(dateMatch[2]) - 1,
+        Number(dateMatch[3])
+      )
+    : new Date(rawValue);
 
   if (Number.isNaN(parsedDate.getTime())) {
-    return deadline;
+    return "See the official posting";
   }
 
   return parsedDate.toLocaleDateString(
@@ -527,7 +535,21 @@ function applicationDeadlineHasPassed(deadline) {
     return false;
   }
 
-  const deadlineDate = new Date(`${deadline}T23:59:59`);
+  const rawValue = String(deadline).trim();
+  const dateMatch = rawValue.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  const deadlineDate = dateMatch
+    ? new Date(
+        Number(dateMatch[1]),
+        Number(dateMatch[2]) - 1,
+        Number(dateMatch[3]),
+        23,
+        59,
+        59
+      )
+    : new Date(rawValue);
+  if (Number.isNaN(deadlineDate.getTime())) {
+    return false;
+  }
   return deadlineDate.getTime() < Date.now();
 }
 
