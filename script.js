@@ -1032,14 +1032,46 @@ function getGeographicJobLocation(location, job = null) {
   return geographicLocation;
 }
 
+function getPrimaryJobLocation(location, job = null) {
+  const rawLocation = getGeographicJobLocation(location, job);
+  if (!rawLocation || rawLocation === "Location not listed") return rawLocation;
+
+  const cityStatePattern = /(?:^|[,;|]|\s[-–—]+\s)\s*([A-Za-z][A-Za-z .'-]{1,60}),\s*([A-Z]{2})(?=\s*(?:\d{5}(?:-\d{4})?)?\b)/gi;
+  let match;
+  while ((match = cityStatePattern.exec(rawLocation)) !== null) {
+    const stateCode = match[2].toUpperCase();
+    if (!Object.prototype.hasOwnProperty.call(US_STATE_CODE_TO_NAME, stateCode)) continue;
+    const city = match[1].trim().replace(/^(?:and\s+|or\s+)/i, "");
+    if (city) return `${city}, ${stateCode}`;
+  }
+
+  const stateNames = Object.entries(US_STATE_CODE_TO_NAME)
+    .sort((left, right) => right[1].length - left[1].length)
+    .map(([, stateName]) => stateName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+    .join("|");
+  const cityStateNamePattern = new RegExp(
+    `(?:^|[,;|]|\\s[-–—]+\\s)\\s*([A-Za-z][A-Za-z .'-]{1,60}),\\s*(${stateNames})(?=\\s*(?:\\d{5}(?:-\\d{4})?)?\\b)`,
+    "i"
+  );
+  const stateNameMatch = rawLocation.match(cityStateNamePattern);
+  if (stateNameMatch) {
+    const stateEntry = Object.entries(US_STATE_CODE_TO_NAME).find(
+      ([, stateName]) => stateName.toLowerCase() === stateNameMatch[2].toLowerCase()
+    );
+    if (stateEntry) return `${stateNameMatch[1].trim()}, ${stateEntry[0]}`;
+  }
+
+  return rawLocation.replace(/,\s*United States$/i, "");
+}
+
 function formatJobLocationDisplay(location, job = null) {
   const rawLocation = getGeographicJobLocation(location, job);
   if (!rawLocation) return "Location not listed";
   const locations = getJobLocationParts(rawLocation);
 
-  if (locations.length <= 1) return rawLocation;
+  if (locations.length <= 1) return getPrimaryJobLocation(rawLocation, job);
 
-  const firstLocation = locations[0].replace(/,\s*United States$/i, "");
+  const firstLocation = getPrimaryJobLocation(locations[0], job);
   const remainingCount = locations.length - 1;
   return `${firstLocation} + ${remainingCount} more ${remainingCount === 1 ? "location" : "locations"}`;
 }
@@ -1048,10 +1080,10 @@ function buildJobLocationMarkup(location, job = null) {
   const rawLocation = getGeographicJobLocation(location, job);
   const locations = getJobLocationParts(rawLocation);
   if (locations.length <= 1) {
-    return escapeEmployerHtml(formatJobLocationDisplay(rawLocation, job));
+    return escapeEmployerHtml(getPrimaryJobLocation(rawLocation, job));
   }
 
-  const firstLocation = locations[0].replace(/,\s*United States$/i, "");
+  const firstLocation = getPrimaryJobLocation(locations[0], job);
   const remainingCount = locations.length - 1;
   return `<details class="job-location-details">
     <summary>
@@ -1446,6 +1478,12 @@ function displayJobs(jobs, append = false, pageSize = INITIAL_JOB_PAGE_SIZE) {
 
     const officialListingUrl = job.source_url || job.application_url;
     const detailsId = `job-details-${job.id}`;
+    const fullListedLocation = getGeographicJobLocation(job.location, job);
+    const primaryListedLocation = formatJobLocationDisplay(job.location, job);
+    const hasAdditionalAddressDetail = (
+      getJobLocationParts(fullListedLocation).length <= 1
+      && fullListedLocation !== primaryListedLocation
+    );
 
     jobCard.innerHTML = `
       <div class="job-card-heading">
@@ -1530,6 +1568,12 @@ function displayJobs(jobs, append = false, pageSize = INITIAL_JOB_PAGE_SIZE) {
           ${responseDays ? `<span class="job-highlight-badge response-time-badge">Often replies in ${responseDays} ${responseDays === 1 ? "day" : "days"}</span>` : ""}
           ${job.duplicate_count > 1 ? `<span class="job-highlight-badge duplicate-job-badge">${job.duplicate_count} matching listings grouped</span>` : ""}
         </div>
+        ${hasAdditionalAddressDetail ? `
+          <p class="job-full-location">
+            <strong>Full listed address:</strong>
+            ${escapeEmployerHtml(fullListedLocation)}
+          </p>
+        ` : ""}
 
         ${(() => {
           const qualificationPreview = buildQualificationPreview(job);
