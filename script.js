@@ -1287,20 +1287,108 @@ function buildJobQualityDetails(job) {
   return `<details class="job-quality-details"><summary><span>Posting quality</span><strong>${quality.confirmed} of ${quality.checks.length} details confirmed · ${quality.label}</strong></summary><ul>${quality.checks.map(([passed, availableLabel, missingLabel]) => `<li class="${passed ? "quality-present" : "quality-missing"}"><span aria-hidden="true">${passed ? "✓" : "–"}</span>${escapeEmployerHtml(passed ? availableLabel : missingLabel)}</li>`).join("")}</ul><p>This reviews the completeness of the posting, not your likelihood of being hired.</p></details>`;
 }
 
+const JOB_VIEW_SNAPSHOT_VERSION = 2;
+const JOB_CHANGE_LABELS = {
+  title: "title", employer: "employer", location: "location", pay: "pay",
+  jobType: "job type", workSetting: "work setting", requirements: "requirements",
+  description: "description", deadline: "deadline", applicationLink: "application link"
+};
+
+function readViewedJobs() {
+  try {
+    const stored = JSON.parse(localStorage.getItem("pathforgeViewedJobs") || "{}");
+    return stored && typeof stored === "object" && !Array.isArray(stored) ? stored : {};
+  } catch (_error) {
+    return {};
+  }
+}
+
+function normalizeJobChangeValue(value) {
+  return String(value ?? "").replace(/\s+/g, " ").trim().toLowerCase();
+}
+
+function getJobChangeSnapshot(job) {
+  return {
+    title: normalizeJobChangeValue(job.title),
+    employer: normalizeJobChangeValue(job.company),
+    location: normalizeJobChangeValue(job.location),
+    pay: normalizeJobChangeValue(job.pay || `${job.salary_min ?? ""}-${job.salary_max ?? ""}/${job.salary_period ?? ""}`),
+    jobType: normalizeJobChangeValue(job.employment_type || job.schedule),
+    workSetting: normalizeJobChangeValue(getJobWorkSetting(job)),
+    requirements: normalizeJobChangeValue(job.requirements),
+    description: normalizeJobChangeValue(job.description),
+    deadline: String(job.application_deadline || job.expires_at || "").slice(0, 10),
+    applicationLink: String(job.application_url || "").trim().replace(/\/$/, "")
+  };
+}
+
 function getJobViewState(job) {
-  const viewed = JSON.parse(localStorage.getItem("pathforgeViewedJobs") || "{}");
-  const fingerprint = [job.title, job.company, job.location, job.pay, job.salary_min, job.salary_max, job.requirements, job.application_deadline, job.updated_at].map(value => String(value || "")).join("|");
+  const viewed = readViewedJobs();
+  const snapshot = getJobChangeSnapshot(job);
+  const fingerprint = JSON.stringify(snapshot);
   const previous = viewed[job.id];
-  return { fingerprint, viewed: Boolean(previous), changed: Boolean(previous && previous.fingerprint !== fingerprint) };
+  if (!previous) return { fingerprint, snapshot, viewed: false, changed: false, changedFields: [] };
+
+  if (previous.version === JOB_VIEW_SNAPSHOT_VERSION && previous.snapshot) {
+    const changedFields = Object.keys(snapshot).filter(
+      field => previous.snapshot[field] !== snapshot[field]
+    ).map(field => JOB_CHANGE_LABELS[field] || field);
+    return { fingerprint, snapshot, viewed: true, changed: changedFields.length > 0, changedFields };
+  }
+
+  // Version 1 included updated_at, which caused routine sync timestamps to
+  // look like content changes. Compare only its stable prefix, then migrate
+  // unchanged entries without displaying a false badge.
+  const legacyStableFingerprint = [
+    job.title, job.company, job.location, job.pay, job.salary_min,
+    job.salary_max, job.requirements, job.application_deadline
+  ].map(value => String(value || "")).join("|");
+  const legacyMatches = String(previous.fingerprint || "").startsWith(`${legacyStableFingerprint}|`);
+  if (legacyMatches) {
+    viewed[job.id] = {
+      version: JOB_VIEW_SNAPSHOT_VERSION,
+      fingerprint,
+      snapshot,
+      viewedAt: previous.viewedAt || new Date().toISOString()
+    };
+    localStorage.setItem("pathforgeViewedJobs", JSON.stringify(viewed));
+  }
+  return {
+    fingerprint,
+    snapshot,
+    viewed: true,
+    changed: !legacyMatches,
+    changedFields: legacyMatches ? [] : ["listing details"]
+  };
 }
 
 function markJobViewed(jobId) {
   const job = allJobs.find(item => Number(item.id) === Number(jobId));
   if (!job) return;
   const state = getJobViewState(job);
-  const viewed = JSON.parse(localStorage.getItem("pathforgeViewedJobs") || "{}");
-  viewed[job.id] = { fingerprint: state.fingerprint, viewedAt: new Date().toISOString() };
+  const viewed = readViewedJobs();
+  viewed[job.id] = {
+    version: JOB_VIEW_SNAPSHOT_VERSION,
+    fingerprint: state.fingerprint,
+    snapshot: state.snapshot,
+    viewedAt: new Date().toISOString()
+  };
   localStorage.setItem("pathforgeViewedJobs", JSON.stringify(viewed));
+  const badge = document.querySelector(`.job-card[data-job-id="${job.id}"] .changed-job-badge`);
+  if (badge) {
+    badge.classList.remove("changed-job-badge");
+    badge.classList.add("viewed-job-badge");
+    badge.textContent = "Viewed";
+    badge.removeAttribute("title");
+  }
+}
+
+function getJobChangeBadgeLabel(viewState) {
+  if (!viewState?.changedFields?.length) return "Listing updated";
+  if (viewState.changedFields.length === 1) {
+    return `Updated: ${viewState.changedFields[0]}`;
+  }
+  return `Updated: ${viewState.changedFields.length} details`;
 }
 
 function buildWhyThisResult(job) {
@@ -1500,7 +1588,7 @@ function displayJobs(jobs, append = false, pageSize = INITIAL_JOB_PAGE_SIZE) {
             const eligibility = getTeenEligibilityBadge(job);
             return eligibility ? `<span class="job-highlight-badge teen-friendly-badge ${escapeEmployerHtml(eligibility.className || "")}" title="${escapeEmployerHtml(eligibility.title)}">${escapeEmployerHtml(eligibility.label)}</span>` : "";
           })()}
-          ${viewState.changed ? `<span class="job-highlight-badge changed-job-badge">Changed since viewed</span>` : viewState.viewed ? `<span class="job-highlight-badge viewed-job-badge">Viewed</span>` : ""}
+          ${viewState.changed ? `<span class="job-highlight-badge changed-job-badge" title="${escapeEmployerHtml(`Updated fields: ${viewState.changedFields.join(", ")}`)}">${escapeEmployerHtml(getJobChangeBadgeLabel(viewState))}</span>` : viewState.viewed ? `<span class="job-highlight-badge viewed-job-badge">Viewed</span>` : ""}
           ${!viewState.changed && !viewState.viewed && jobWasRecentlyPosted(job) ? `
             <span class="job-highlight-badge new-job-badge">New</span>
           ` : ""}

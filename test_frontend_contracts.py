@@ -12,7 +12,7 @@ from urllib.parse import urlsplit
 
 
 PROJECT_ROOT = Path(__file__).resolve().parent
-ASSET_VERSION = "20261109-v154"
+ASSET_VERSION = "20261109-v155"
 
 
 class MarkupInspector(HTMLParser):
@@ -511,6 +511,17 @@ class FrontendContractTests(unittest.TestCase):
         self.assertIn("function getPrimaryJobLocation(location, job = null)", self.script)
         self.assertIn("Full listed address:", self.script)
         self.assertIn("getPrimaryJobLocation(rawLocation, job)", self.script)
+
+    def test_updated_badge_ignores_routine_sync_timestamps(self):
+        snapshot_function = re.search(
+            r"function getJobChangeSnapshot\(job\) \{(.*?)\n\}",
+            self.script,
+            re.DOTALL,
+        )
+        self.assertIsNotNone(snapshot_function)
+        self.assertNotIn("updated_at", snapshot_function.group(1))
+        self.assertIn("JOB_VIEW_SNAPSHOT_VERSION = 2", self.script)
+        self.assertIn("changedFields", self.script)
 
     def test_resume_job_action_is_a_suitability_review(self):
         resume = (PROJECT_ROOT / "resume.html").read_text(encoding="utf-8")
