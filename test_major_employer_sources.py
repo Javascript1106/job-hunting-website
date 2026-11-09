@@ -16,7 +16,7 @@ class MajorEmployerSourceTests(unittest.TestCase):
         employers = [
             entry["employer"]
             for source_type, entries in configuration.items()
-            if source_type not in {"catalog", "usajobs", "careeronestop", "himalayas"}
+            if source_type not in {"catalog", "usajobs", "careeronestop", "himalayas", "job_opportunities"}
             for entry in entries
         ]
         self.assertEqual(employers.count("CVS Health"), 1)

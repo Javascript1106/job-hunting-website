@@ -42,6 +42,8 @@ class HimalayasSourceTests(unittest.TestCase):
         self.assertEqual(jobs[0]["location"], "Remote — United States")
         self.assertEqual(jobs[0]["salary_period"], "hour")
         self.assertTrue(jobs[0]["is_remote"])
+        self.assertIn("must be 18", jobs[0]["requirements"])
+        self.assertIn("Remote-only listing", jobs[0]["experience"])
         url = fetch.call_args.args[0]
         headers = fetch.call_args.kwargs["headers"]
         self.assertNotIn("secret-key", url)

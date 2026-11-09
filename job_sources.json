@@ -1127,5 +1127,17 @@
     "pages": 15,
     "max_jobs": 300,
     "country_codes": ["US"]
+  },
+  "job_opportunities": {
+    "enabled": true,
+    "max_records_per_sync": 100,
+    "monthly_reserve": 100,
+    "state_batches": [
+      {"states": "UT", "records": 40},
+      {"states": "CA,AZ,NV", "records": 25},
+      {"states": "ID,CO", "records": 20},
+      {"states": "OR,WA,NM,MT,WY", "records": 15}
+    ],
+    "country_codes": ["US"]
   }
 }

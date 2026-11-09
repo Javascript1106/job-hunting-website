@@ -243,6 +243,14 @@ key is optional, but a free key provides higher limits. Save it privately with
 the browser or stored with listings. PathForge keeps the Himalayas application
 link and displays visible source attribution whenever these jobs are present.
 
+Job Opportunities API supplies employer-direct, on-site Western U.S. roles.
+Create a free key at `https://jobopportunitiesapi.org/signup`, then save it
+privately with `python configure_job_opportunities.py`. Each sync checks the
+account meter first, imports at most 100 records, reserves the final 100 free
+monthly records, prioritizes Utah, and spreads the remaining requests across
+ten other Western states. The key is sent only in a server-side Authorization
+header. PathForge displays the source's required visible credit with results.
+
 For the scheduler-safe workflow, run `python catalog_maintenance.py`. It creates
 a database backup, refreshes every configured source, produces JSON and Markdown
 coverage reports in `automation-logs`, and read-only checks up to 50 stale

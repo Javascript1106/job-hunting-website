@@ -1344,6 +1344,12 @@ function updateCareerOneStopAttribution() {
       job => String(job.source || "").toLowerCase() === "himalayas"
     );
   }
+  const jobOpportunitiesAttribution = document.getElementById("jobOpportunitiesAttribution");
+  if (jobOpportunitiesAttribution) {
+    jobOpportunitiesAttribution.hidden = !allJobs.some(
+      job => String(job.source || "").toLowerCase() === "job opportunities api"
+    );
+  }
 }
 
 function displayJobs(jobs, append = false, pageSize = INITIAL_JOB_PAGE_SIZE) {
@@ -3143,6 +3149,7 @@ function isTeenFriendlyJob(job) {
 }
 
 function getJobMinimumAge(job) {
+  if (String(job.source || "").toLowerCase() === "himalayas") return 18;
   const details = [job.description, job.requirements]
     .map(value => String(value || ""))
     .join(" ");
@@ -3164,7 +3171,9 @@ function getTeenEligibilityBadge(job) {
         ? "age-adult-badge"
         : confirmed ? "age-confirmed-badge" : "age-estimated-badge",
       title: adultOnly
-        ? "The official employer posting states that applicants must be at least 18."
+        ? (String(job.source || "").toLowerCase() === "himalayas"
+          ? "Himalayas limits use of its services to people age 18 or older. This is a platform rule, not an employer-stated hiring minimum."
+          : "The official employer posting states that applicants must be at least 18.")
         : confirmed
           ? "The official employer posting states this minimum age. Local work-hour and permit rules may still apply."
         : "The role appears suitable for a first job, but the employer did not state a minimum age. Confirm eligibility before applying."

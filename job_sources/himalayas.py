@@ -95,6 +95,14 @@ def fetch_jobs(configuration):
             )
             description_html = job.get("description") or job.get("excerpt")
             requirements = extract_qualification_text(description_html)
+            platform_notice = (
+                "Platform access notice: You must be 18 to use Himalayas "
+                "services. This is a platform rule, not an employer-stated "
+                "hiring minimum."
+            )
+            requirements = " ".join(
+                value for value in (platform_notice, requirements) if value
+            )
             salary_period = SALARY_PERIODS.get(
                 str(job.get("salaryPeriod") or "").strip().lower()
             )
@@ -108,11 +116,11 @@ def fetch_jobs(configuration):
                 ),
                 "requirements": requirements,
                 "preferred_qualifications": None,
-                "experience": plain_text(
+                "experience": "Remote-only listing · " + (plain_text(
                     ", ".join(job.get("seniority") or [])
                     if isinstance(job.get("seniority"), list)
                     else job.get("seniority")
-                ) or "See original listing requirements",
+                ) or "See original listing requirements"),
                 "category": classify_category(
                     title,
                     (job.get("categories") or [])

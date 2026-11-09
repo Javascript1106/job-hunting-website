@@ -176,6 +176,8 @@ def _first_job_ready(job: dict[str, Any]) -> bool:
 
 
 def _minimum_age(job: dict[str, Any]) -> int | None:
+    if _text(job.get("source")) == "himalayas":
+        return 18
     details = " ".join(str(job.get(field) or "") for field in ("description", "requirements"))
     explicit = re.findall(
         r"\b(?:minimum age stated by employer:|minimum age(?: is|:)?)\s*(1[4-9]|2[01])\b",
@@ -193,6 +195,13 @@ def _minimum_age(job: dict[str, Any]) -> int | None:
 
 def age_eligibility(job: dict[str, Any]) -> dict[str, Any]:
     """Describe age evidence without presenting a title-based guess as fact."""
+    if _text(job.get("source")) == "himalayas":
+        return {
+            "minimum_age": 18,
+            "age_eligibility": "confirmed_18_plus",
+            "age_label": "Himalayas access is 18+ · Platform rule",
+            "age_evidence": "Source platform terms, not employer hiring criteria",
+        }
     minimum = _minimum_age(job)
     if minimum is not None:
         if minimum <= 15:
