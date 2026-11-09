@@ -252,6 +252,24 @@
       "scan_limit": 3000,
       "detail_scan_limit": 750,
       "detail_workers": 16
+    },
+    {
+      "employer": "National Vision",
+      "company_id": "NationalVision1",
+      "confirmed_teen_only": false,
+      "max_jobs": 250,
+      "scan_limit": 2000,
+      "detail_scan_limit": 500,
+      "detail_workers": 16
+    },
+    {
+      "employer": "Vuori",
+      "company_id": "VuoriInc",
+      "confirmed_teen_only": false,
+      "max_jobs": 200,
+      "scan_limit": 1500,
+      "detail_scan_limit": 400,
+      "detail_workers": 16
     }
   ],
   "ashby": [
@@ -984,6 +1002,96 @@
       "detail_scan_limit": 900,
       "detail_workers": 6,
       "max_jobs": 600
+    },
+    {
+      "employer": "Shake Shack",
+      "host": "shakeshack.wd5",
+      "tenant": "shakeshack",
+      "site": "External",
+      "country_codes": ["US"],
+      "search_queries": [
+        "Utah",
+        "California",
+        "Arizona",
+        "Colorado",
+        "Nevada",
+        "Idaho",
+        "Oregon",
+        "Washington",
+        "New Mexico",
+        "Montana",
+        "Wyoming",
+        "team member"
+      ],
+      "title_patterns": ["team member"],
+      "scan_limit": 80,
+      "detail_scan_limit": 240,
+      "detail_workers": 12,
+      "max_jobs": 180
+    },
+    {
+      "employer": "P.F. Chang's",
+      "host": "pfchangs.wd501",
+      "tenant": "pfchangs",
+      "site": "PF-Changs-External-Careers",
+      "country_codes": ["US"],
+      "confirmed_teen_only": false,
+      "search_queries": [
+        "Utah",
+        "California",
+        "Arizona",
+        "Colorado",
+        "Nevada",
+        "Idaho",
+        "Oregon",
+        "Washington",
+        "New Mexico",
+        "Montana",
+        "Wyoming"
+      ],
+      "title_patterns": [
+        "host",
+        "busser",
+        "dishwasher",
+        "server",
+        "cook",
+        "takeout",
+        "expeditor"
+      ],
+      "scan_limit": 80,
+      "detail_scan_limit": 300,
+      "detail_workers": 12,
+      "max_jobs": 220
+    },
+    {
+      "employer": "Maurices",
+      "host": "maurices.wd5",
+      "tenant": "maurices",
+      "site": "us_retail_jobs",
+      "country_codes": ["US"],
+      "confirmed_teen_only": false,
+      "search_queries": [
+        "Utah",
+        "California",
+        "Arizona",
+        "Colorado",
+        "Nevada",
+        "Idaho",
+        "Oregon",
+        "Washington",
+        "New Mexico",
+        "Montana",
+        "Wyoming"
+      ],
+      "title_patterns": [
+        "sales support",
+        "sales associate",
+        "stylist"
+      ],
+      "scan_limit": 80,
+      "detail_scan_limit": 300,
+      "detail_workers": 12,
+      "max_jobs": 220
     }
   ],
   "usajobs": {
@@ -995,7 +1103,8 @@
     "pages": 25
   },
   "careeronestop": {
-    "enabled": true,
+    "enabled": false,
+    "disabled_reason": "Paused while CareerOneStop credentials return HTTP 401; other verified sources remain active.",
     "keyword": "0",
     "locations": [
       "AL", "AK", "AZ", "AR", "CA", "CO", "CT", "DE", "DC", "FL",

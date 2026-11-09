@@ -34,6 +34,10 @@ MINIMUM_AGE = re.compile(
     r"(?:\s*years?(?:\s*of)?\s*age|\s*years?\s*old)?\b",
     re.IGNORECASE,
 )
+AGE_OR_OLDER = re.compile(
+    r"\b(1[4-9]|2[01])\s*years?(?:\s*of\s*age)?\s*or\s*older\b",
+    re.IGNORECASE,
+)
 
 
 def _section_text(detail):
@@ -47,6 +51,7 @@ def _section_text(detail):
 
 def _minimum_age(text):
     ages = [int(value) for value in MINIMUM_AGE.findall(text or "")]
+    ages.extend(int(value) for value in AGE_OR_OLDER.findall(text or ""))
     return min(ages) if ages else None
 
 

@@ -7,6 +7,12 @@ from job_sources import smartrecruiters
 
 
 class SmartRecruitersSourceTests(unittest.TestCase):
+    def test_minimum_age_recognizes_years_or_older_wording(self):
+        self.assertEqual(
+            smartrecruiters._minimum_age("Candidates must be 16 years or older."),
+            16,
+        )
+
     def test_general_catalog_mode_does_not_claim_teen_eligibility(self):
         listing = {"content": [{
             "name": "Sales Advisor",

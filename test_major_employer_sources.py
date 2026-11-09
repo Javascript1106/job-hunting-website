@@ -24,6 +24,11 @@ class MajorEmployerSourceTests(unittest.TestCase):
         self.assertEqual(employers.count("Five Below"), 1)
         self.assertEqual(employers.count("KnitWell Group"), 1)
         self.assertEqual(employers.count("Whataburger"), 1)
+        self.assertEqual(employers.count("Shake Shack"), 1)
+        self.assertEqual(employers.count("P.F. Chang's"), 1)
+        self.assertEqual(employers.count("Maurices"), 1)
+        self.assertEqual(employers.count("National Vision"), 1)
+        self.assertEqual(employers.count("Vuori"), 1)
 
     def test_new_major_employers_use_bounded_official_feeds(self):
         configuration = json.loads(
@@ -70,6 +75,34 @@ class MajorEmployerSourceTests(unittest.TestCase):
         self.assertLessEqual(configuration["page_size"], 100)
         self.assertLessEqual(configuration["pages_per_location"], 5)
         self.assertLessEqual(configuration["max_jobs"], 5000)
+
+    def test_western_expansion_prioritizes_utah_without_excluding_other_states(self):
+        configuration = json.loads(
+            (PROJECT_ROOT / "job_sources.json").read_text(encoding="utf-8")
+        )
+        workday = {
+            entry["employer"]: entry for entry in configuration["workday"]
+        }
+        for employer in ("Shake Shack", "P.F. Chang's", "Maurices"):
+            with self.subTest(employer=employer):
+                source = workday[employer]
+                self.assertEqual(source["country_codes"], ["US"])
+                self.assertEqual(source["search_queries"][0], "Utah")
+                self.assertIn("California", source["search_queries"])
+                self.assertIn("Idaho", source["search_queries"])
+                self.assertIn("Nevada", source["search_queries"])
+                self.assertLessEqual(source["max_jobs"], source["detail_scan_limit"])
+                self.assertLessEqual(source["detail_workers"], 16)
+
+        smartrecruiters = {
+            entry["employer"]: entry
+            for entry in configuration["smartrecruiters"]
+        }
+        for employer in ("National Vision", "Vuori"):
+            with self.subTest(employer=employer):
+                source = smartrecruiters[employer]
+                self.assertFalse(source["confirmed_teen_only"])
+                self.assertLessEqual(source["max_jobs"], source["detail_scan_limit"])
 
 
 if __name__ == "__main__":
