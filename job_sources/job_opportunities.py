@@ -59,26 +59,34 @@ def fetch_jobs(configuration):
         {"states": "OR,WA,NM,MT,WY", "records": 15},
     ]
     source, records, seen_ids = "Job Opportunities API", [], set()
+    delivered = 0
     for batch in batches:
-        if len(records) >= budget:
+        if delivered >= budget:
             break
-        requested = min(max(1, int(batch.get("records", 1))), 50, budget - len(records))
+        requested = min(max(1, int(batch.get("records", 1))), 50, budget - delivered)
         payload = _fetch_page(api_key, {
             "country": "US", "country_confidence": "high",
-            "state": str(batch.get("states") or "UT"), "remote": "on_site",
+            "state": str(batch.get("states") or "UT"),
             "include_description": "true", "limit": requested,
         })
-        for job in payload.get("data") or []:
+        page_jobs = payload.get("data") or []
+        delivered += len(page_jobs)
+        for job in page_jobs:
             external_id = str(job.get("id") or "").strip()
             title, company = plain_text(job.get("title")), plain_text(job.get("company"))
             application_url = str(job.get("canonical_url") or job.get("apply_url") or "").strip()
-            if not external_id or external_id in seen_ids or not title or not company or not application_url:
+            if (job.get("remote") == "remote" or not external_id or external_id in seen_ids
+                    or not title or not company or not application_url):
                 continue
             seen_ids.add(external_id)
             description = job.get("description")
             employment_type = EMPLOYMENT_TYPES.get(job.get("employment_type"))
             remote = job.get("remote")
             verified_at = job.get("last_verified_at") or utc_now()
+            salary_min = job.get("salary_min")
+            salary_max = job.get("salary_max")
+            if salary_min is not None and salary_max is None:
+                salary_max = salary_min
             records.append({
                 "title": title, "company": company, "location": _location(job), "pay": _pay(job),
                 "description": concise_summary(description, f"View the employer's posting for details about this {title} role."),
@@ -92,10 +100,8 @@ def fetch_jobs(configuration):
                 "posted_at": job.get("posted_at") or job.get("first_seen_at"),
                 "expires_at": job.get("expires_at"), "application_deadline": job.get("expires_at"),
                 "last_verified_at": verified_at, "employment_type": employment_type,
-                "is_remote": remote == "remote", "salary_min": job.get("salary_min"),
-                "salary_max": job.get("salary_max"), "salary_period": job.get("salary_period"),
+                "is_remote": remote == "remote", "salary_min": salary_min,
+                "salary_max": salary_max, "salary_period": job.get("salary_period"),
                 "verification_status": "verified", "link_status": "active", "last_link_checked_at": verified_at,
             })
-            if len(records) >= budget:
-                break
     return source, records

@@ -32,7 +32,7 @@ class JobOpportunitiesSourceTests(unittest.TestCase):
         self.assertNotIn("secret", request_url)
         self.assertIn("country=US", request_url)
         self.assertIn("state=UT", request_url)
-        self.assertIn("remote=on_site", request_url)
+        self.assertNotIn("remote=", request_url)
         self.assertNotIn("max_per_company", request_url)
         self.assertEqual(fetch.call_args_list[1].kwargs["headers"]["Authorization"], "Bearer secret")
 
@@ -44,6 +44,21 @@ class JobOpportunitiesSourceTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "safety reserve"):
                 job_opportunities.fetch_jobs({"monthly_reserve": 100})
         self.assertEqual(fetch.call_count, 1)
+
+    def test_single_salary_amount_is_normalized_as_a_valid_range(self):
+        job = self.sample_job()
+        job.pop("salary_max")
+        responses = [{"records_limit_month": 1000, "records_used_month": 0},
+                     {"data": [job], "next_cursor": None, "has_more": False}]
+        with patch.dict(os.environ, {"JOB_OPPORTUNITIES_API_KEY": "secret"}), patch(
+            "job_sources.job_opportunities.fetch_json", side_effect=responses
+        ):
+            _source, jobs = job_opportunities.fetch_jobs({
+                "max_records_per_sync": 1,
+                "state_batches": [{"states": "UT", "records": 1}],
+            })
+        self.assertEqual(jobs[0]["salary_min"], 15)
+        self.assertEqual(jobs[0]["salary_max"], 15)
 
 
 if __name__ == "__main__":
