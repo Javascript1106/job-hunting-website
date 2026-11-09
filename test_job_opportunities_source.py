@@ -33,6 +33,7 @@ class JobOpportunitiesSourceTests(unittest.TestCase):
         self.assertIn("country=US", request_url)
         self.assertIn("state=UT", request_url)
         self.assertIn("remote=on_site", request_url)
+        self.assertNotIn("max_per_company", request_url)
         self.assertEqual(fetch.call_args_list[1].kwargs["headers"]["Authorization"], "Bearer secret")
 
     def test_monthly_reserve_stops_requests_before_quota_is_spent(self):

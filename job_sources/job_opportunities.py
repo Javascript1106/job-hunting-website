@@ -66,7 +66,7 @@ def fetch_jobs(configuration):
         payload = _fetch_page(api_key, {
             "country": "US", "country_confidence": "high",
             "state": str(batch.get("states") or "UT"), "remote": "on_site",
-            "include_description": "true", "max_per_company": 3, "limit": requested,
+            "include_description": "true", "limit": requested,
         })
         for job in payload.get("data") or []:
             external_id = str(job.get("id") or "").strip()
