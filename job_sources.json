@@ -1120,5 +1120,12 @@
     "pages_per_location": 1,
     "max_jobs": 4000,
     "country_codes": ["US"]
+  },
+  "himalayas": {
+    "enabled": true,
+    "country": "US",
+    "pages": 15,
+    "max_jobs": 300,
+    "country_codes": ["US"]
   }
 }

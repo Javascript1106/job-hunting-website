@@ -14,6 +14,7 @@ from job_sources import (
     ashby,
     careeronestop,
     greenhouse,
+    himalayas,
     lever,
     recruitee,
     smartrecruiters,
@@ -250,6 +251,11 @@ def sync_all(mark_stale=False, progress=None, employer_filter=None, database_pat
         not selected_employers or "CareerOneStop network" in selected_employers
     ):
         enabled_sources += 1
+    himalayas_config = configuration.get("himalayas", {})
+    if enabled(himalayas_config) and (
+        not selected_employers or "Himalayas remote network" in selected_employers
+    ):
+        enabled_sources += 1
     current_source = 0
 
     for source_type, adapter in adapters:
@@ -377,6 +383,42 @@ def sync_all(mark_stale=False, progress=None, employer_filter=None, database_pat
             "CAREERONESTOP_API_TOKEN to .env to enable it."
         )
 
+    if enabled(himalayas_config) and (
+        not selected_employers or "Himalayas remote network" in selected_employers
+    ):
+        current_source += 1
+        report(
+            f"[{current_source}/{enabled_sources}] Checking Himalayas remote network..."
+        )
+        source_started = time.perf_counter()
+        try:
+            source, fetched = himalayas.fetch_jobs(himalayas_config)
+            imported = filter_catalog_countries(
+                fetched, catalog_countries, ["US"]
+            )
+            records.extend(imported)
+            completed_sources.add(source)
+            source_results.append({
+                "source": source,
+                "employer": "Himalayas remote network",
+                "fetched": len(fetched),
+                "imported": len(imported),
+                "excluded_by_country": len(fetched) - len(imported),
+                "status": "ok",
+                "duration_seconds": round(time.perf_counter() - source_started, 3),
+            })
+            report(f"  Imported {len(imported)} U.S.-eligible remote jobs from Himalayas.")
+        except (KeyError, OSError, RuntimeError, ValueError) as error:
+            source_results.append({
+                "source": "Himalayas",
+                "employer": "Himalayas remote network",
+                "fetched": 0,
+                "status": "failed",
+                "error": str(error),
+                "duration_seconds": round(time.perf_counter() - source_started, 3),
+            })
+            report(f"  Source failed: {error}")
+
     report("Updating the PathForge catalog...")
     summary = synchronize_records(
         target_database,
@@ -460,7 +502,7 @@ if __name__ == "__main__":
         description=(
             "Synchronize authorized Greenhouse, Lever, "
             "SmartRecruiters, Ashby, Recruitee, Workable, "
-            "Workday, USAJOBS, and CareerOneStop listings "
+            "Workday, USAJOBS, CareerOneStop, and Himalayas listings "
             "into PathForge."
         )
     )

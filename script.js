@@ -1338,6 +1338,12 @@ function updateCareerOneStopAttribution() {
   attribution.hidden = !allJobs.some(
     job => String(job.source || "").toLowerCase() === "careeronestop"
   );
+  const himalayasAttribution = document.getElementById("himalayasAttribution");
+  if (himalayasAttribution) {
+    himalayasAttribution.hidden = !allJobs.some(
+      job => String(job.source || "").toLowerCase() === "himalayas"
+    );
+  }
 }
 
 function displayJobs(jobs, append = false, pageSize = INITIAL_JOB_PAGE_SIZE) {

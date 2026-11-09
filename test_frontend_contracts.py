@@ -12,7 +12,7 @@ from urllib.parse import urlsplit
 
 
 PROJECT_ROOT = Path(__file__).resolve().parent
-ASSET_VERSION = "20261108-v149"
+ASSET_VERSION = "20261109-v150"
 
 
 class MarkupInspector(HTMLParser):

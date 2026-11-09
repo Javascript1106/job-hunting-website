@@ -236,6 +236,13 @@ configuration. CareerOneStop listings retain their original source link and
 the jobs page displays the required DOLETA and DEED attribution whenever those
 results are present.
 
+Himalayas supplies a bounded set of remote roles open to U.S. workers. Its API
+key is optional, but a free key provides higher limits. Save it privately with
+`python configure_himalayas.py`; the value is loaded only from the ignored
+`.env` file, sent in the server-side Authorization header, and never exposed to
+the browser or stored with listings. PathForge keeps the Himalayas application
+link and displays visible source attribution whenever these jobs are present.
+
 For the scheduler-safe workflow, run `python catalog_maintenance.py`. It creates
 a database backup, refreshes every configured source, produces JSON and Markdown
 coverage reports in `automation-logs`, and read-only checks up to 50 stale

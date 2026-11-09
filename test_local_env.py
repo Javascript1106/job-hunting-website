@@ -16,14 +16,16 @@ class LocalEnvironmentTests(unittest.TestCase):
             path.write_text(
                 "CAREERONESTOP_USER_ID=approved-user\n"
                 "CAREERONESTOP_API_TOKEN=approved-token\n"
+                "HIMALAYAS_API_KEY=himalayas-token\n"
                 "UNSUPPORTED_SECRET=do-not-load\n",
                 encoding="utf-8",
             )
             with patch.dict(os.environ, {}, clear=True):
                 loaded = load_local_environment(path)
-                self.assertEqual(loaded, 2)
+                self.assertEqual(loaded, 3)
                 self.assertEqual(os.environ["CAREERONESTOP_USER_ID"], "approved-user")
                 self.assertEqual(os.environ["CAREERONESTOP_API_TOKEN"], "approved-token")
+                self.assertEqual(os.environ["HIMALAYAS_API_KEY"], "himalayas-token")
                 self.assertNotIn("UNSUPPORTED_SECRET", os.environ)
 
 
