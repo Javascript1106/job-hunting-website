@@ -49,7 +49,8 @@ def _latest_backup(database_path):
 
 def _backup_is_valid(path):
     try:
-        connection = sqlite3.connect(f"file:{Path(path).resolve().as_posix()}?mode=ro", uri=True)
+        resolved = Path(path).resolve()
+        connection = sqlite3.connect(f"{resolved.as_uri()}?mode=ro", uri=True)
         try:
             return (
                 connection.execute("PRAGMA quick_check").fetchone()[0] == "ok"

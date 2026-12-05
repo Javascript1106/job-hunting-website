@@ -7,6 +7,7 @@ from fastapi.responses import JSONResponse
 from starlette.requests import Request
 
 import main
+from app_config import validate_production_origins, trusted_hosts_from_origins
 
 
 def build_request(path="/", method="GET", headers=None):
@@ -120,6 +121,73 @@ class SecurityHeaderTests(unittest.IsolatedAsyncioTestCase):
                     build_request(path, method="POST"), call_next
                 )
                 self.assertEqual(response.headers["cache-control"], "no-store")
+
+    async def test_oversized_request_is_rejected_before_route_handling(self):
+        route_called = False
+
+        async def call_next(_request):
+            nonlocal route_called
+            route_called = True
+            return JSONResponse({"ok": True})
+
+        response = await main.apply_security_headers(
+            build_request(
+                "/learning-assistant/extract-document",
+                method="POST",
+                headers={"Content-Length": str(9 * 1024 * 1024)},
+            ),
+            call_next,
+            False,
+        )
+
+        self.assertEqual(response.status_code, 413)
+        self.assertFalse(route_called)
+
+    async def test_invalid_content_length_is_rejected(self):
+        async def call_next(_request):
+            return JSONResponse({"ok": True})
+
+        response = await main.apply_security_headers(
+            build_request(
+                "/profile",
+                method="PUT",
+                headers={"Content-Length": "not-a-number"},
+            ),
+            call_next,
+            False,
+        )
+
+        self.assertEqual(response.status_code, 400)
+
+
+class ProductionOriginConfigurationTests(unittest.TestCase):
+    def test_exact_https_origins_are_normalized_and_deduplicated(self):
+        origins = validate_production_origins([
+            "https://PathForge.Example/",
+            "https://pathforge.example",
+            "https://preview.example:8443",
+        ])
+        self.assertEqual(origins, [
+            "https://pathforge.example",
+            "https://preview.example:8443",
+        ])
+        self.assertEqual(trusted_hosts_from_origins(origins), [
+            "pathforge.example",
+            "preview.example",
+        ])
+
+    def test_wildcards_http_paths_and_credentials_are_rejected(self):
+        invalid = (
+            "*",
+            "http://pathforge.example",
+            "https://*.example.com",
+            "https://pathforge.example/jobs",
+            "https://user:secret@pathforge.example",
+        )
+        for origin in invalid:
+            with self.subTest(origin=origin):
+                with self.assertRaisesRegex(ValueError, "exact HTTPS origins"):
+                    validate_production_origins([origin])
 
 
 class PublicHealthTests(unittest.TestCase):

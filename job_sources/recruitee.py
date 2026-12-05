@@ -109,7 +109,8 @@ def fetch_jobs(configuration):
     company = _identifier(configuration["company_subdomain"])
     source = f"Recruitee:{company}"
     payload = fetch_json(
-        f"https://{quote(company, safe='')}.recruitee.com/api/offers"
+        f"https://{quote(company, safe='')}.recruitee.com/api/offers",
+        max_bytes=int(configuration.get("max_response_bytes", 10_000_000)),
     )
     jobs = payload.get("offers", payload.get("jobs", []))
     if not isinstance(jobs, list):

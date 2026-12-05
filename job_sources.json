@@ -626,11 +626,28 @@
       "max_jobs": 150
     }
   ],
+  "phenom": [
+    {
+      "employer": "CVS Health",
+      "base_url": "https://jobs.cvshealth.com",
+      "reference_number": "CVSCHLUS",
+      "source_id": "Workday:cvshealth:CVS_Health_Careers",
+      "country_codes": ["US"],
+      "search_queries": [
+        "store associate",
+        "front store",
+        "pharmacy technician"
+      ],
+      "page_size": 25,
+      "max_jobs": 600
+    }
+  ],
   "recruitee": [
     {
       "employer": "TransPerfect",
       "company_subdomain": "transperfect",
       "country_codes": ["US"],
+      "max_response_bytes": 12000000,
       "max_jobs": 250
     },
     {
@@ -980,28 +997,6 @@
       "detail_scan_limit": 120,
       "detail_workers": 8,
       "max_jobs": 100
-    },
-    {
-      "employer": "CVS Health",
-      "host": "cvshealth.wd1",
-      "tenant": "cvshealth",
-      "site": "CVS_Health_Careers",
-      "country_codes": ["US"],
-      "confirmed_teen_only": false,
-      "search_queries": [
-        "store associate",
-        "front store",
-        "pharmacy technician"
-      ],
-      "title_patterns": [
-        "store associate",
-        "front store",
-        "pharmacy technician"
-      ],
-      "scan_limit": 1000,
-      "detail_scan_limit": 900,
-      "detail_workers": 6,
-      "max_jobs": 600
     },
     {
       "employer": "Shake Shack",

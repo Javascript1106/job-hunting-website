@@ -248,6 +248,8 @@ def _teen_friendly(job: dict[str, Any]) -> bool:
 def _matches_age(job: dict[str, Any], selected: str) -> bool:
     if selected == "all":
         return True
+    if selected == "teen":
+        return _teen_friendly(job)
     minimum = _minimum_age(job)
     if selected == "age-14":
         return minimum == 14
@@ -291,8 +293,14 @@ def us_state_codes(value: Any) -> set[str]:
     for name, code in US_STATE_NAME_TO_CODE.items():
         if name == "washington" and district_location:
             continue
-        if re.search(rf"\b{re.escape(name)}\b", location):
+        for match in re.finditer(rf"\b{re.escape(name)}\b", location):
+            following_code = re.match(r",\s*([a-z]{2})\b", location[match.end():])
+            if following_code:
+                abbreviation = following_code.group(1)
+                if abbreviation in US_STATE_CODES and abbreviation.upper() != code:
+                    continue
             found.add(code)
+            break
     return found
 
 
@@ -303,13 +311,26 @@ def _matches_location(job_location: Any, selected_location: Any, exact: bool = F
     if not selected_text:
         return True
 
-    selected_state_codes = us_state_codes(selected_text)
-    if selected_text in US_STATE_NAME_TO_CODE:
-        selected_state_codes.add(US_STATE_NAME_TO_CODE[selected_text])
-    if selected_text.upper() in {code.upper() for code in US_STATE_CODES}:
-        selected_state_codes.add(selected_text.upper())
-    if selected_state_codes and selected_state_codes.intersection(us_state_codes(job_text)):
-        return True
+    state_code = US_STATE_NAME_TO_CODE.get(selected_text)
+    if selected_text in US_STATE_CODES:
+        state_code = selected_text.upper()
+    if state_code:
+        return state_code in us_state_codes(job_text)
+
+    city, separator, state = selected_text.rpartition(",")
+    state = state.strip()
+    city_state_code = US_STATE_NAME_TO_CODE.get(state)
+    if state in US_STATE_CODES:
+        city_state_code = state.upper()
+    if separator and city.strip() and city_state_code:
+        state_names = [
+            re.escape(name) for name, code in US_STATE_NAME_TO_CODE.items()
+            if code == city_state_code
+        ]
+        aliases = "|".join([city_state_code.lower(), *state_names])
+        return bool(re.search(
+            rf"\b{re.escape(city.strip())}\s*,\s*(?:{aliases})\b", job_text
+        ))
 
     if exact:
         components = [part.strip() for part in re.split(r"[;/]", job_text)]
@@ -338,7 +359,11 @@ def is_us_or_canada_location(value: Any) -> bool:
 
 
 def _has_pay(job: dict[str, Any]) -> bool:
-    return job.get("salary_min") is not None or job.get("salary_max") is not None or _text(job.get("pay")) not in {"", "not listed"}
+    return bool(
+        job.get("salary_min") is not None
+        and job.get("salary_max") is not None
+        and _text(job.get("salary_period"))
+    ) or _text(job.get("pay")) not in {"", "not listed"}
 
 
 ACCOMMODATION_PATTERN = re.compile(
@@ -666,7 +691,7 @@ def discover_jobs(jobs: Iterable[dict[str, Any]], *, query: str = "", query_mode
         grouped.sort(key=lambda job: (_quality_score(job), job["_relevanceScore"]), reverse=True)
     else:
         grouped.sort(key=lambda job: (job["_relevanceScore"], _parse_date(job.get("posted_at") or job.get("created_at")) or datetime.min.replace(tzinfo=timezone.utc)), reverse=True)
-        if age_fit in {"age-14", "age-15", "age-16-17"}:
+        if age_fit in {"teen", "age-14", "age-15", "age-16-17"}:
             grouped.sort(key=lambda job: _minimum_age(job) is not None, reverse=True)
         if not query.strip():
             if experience == "all" and age_fit == "all":

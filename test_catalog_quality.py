@@ -8,7 +8,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import database
-from job_discovery import age_eligibility, discover_jobs, us_state_codes
+from job_discovery import _has_pay, _matches_location, age_eligibility, discover_jobs, us_state_codes
 from job_sources.common import classify_category, normalize_employment_type
 from job_sources.smartrecruiters import _nationwide_order
 from sync_jobs import catalog_health, record_source_health
@@ -75,6 +75,7 @@ class CatalogQualityTests(unittest.TestCase):
             ({"remote_eligibility": "anywhere"}, {2}),
             ({"experience": "first-job"}, {1}),
             ({"age_fit": "age-16-17"}, {1}),
+            ({"age_fit": "teen"}, {1}),
             ({"date_posted": "7"}, {1}),
             ({"listing_quality": "pay"}, {1}),
             ({"listing_quality": "deadline"}, {1}),
@@ -236,6 +237,17 @@ class CatalogQualityTests(unittest.TestCase):
         ]
         results = discover_jobs(jobs, location_scope="us", age_fit="age-16-17")
         self.assertEqual(results[0]["title"], "Crew Member")
+
+    def test_city_search_does_not_expand_to_the_whole_state(self):
+        self.assertTrue(_matches_location("Orem, Utah 84058", "Orem, UT"))
+        self.assertFalse(_matches_location("St George, UT", "Orem, UT"))
+        self.assertTrue(_matches_location("St George, UT", "Utah"))
+
+    def test_pay_filter_requires_displayable_pay(self):
+        self.assertFalse(_has_pay({"salary_min": 20, "salary_period": "hour"}))
+        self.assertFalse(_has_pay({"salary_min": 20, "salary_max": 25}))
+        self.assertTrue(_has_pay({"salary_min": 20, "salary_max": 25, "salary_period": "hour"}))
+        self.assertTrue(_has_pay({"pay": "$20/hour"}))
 
     def test_minimum_age_filters_use_employer_stated_age_groups(self):
         jobs = [

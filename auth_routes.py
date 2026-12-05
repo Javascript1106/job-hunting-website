@@ -5,44 +5,63 @@ import hashlib
 import hmac
 import secrets
 import sqlite3
-from typing import Callable
+from typing import Annotated, Callable
 
 from fastapi import APIRouter, HTTPException, Request, Response
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel, EmailStr, Field, StringConstraints
 from html import escape
 
 import auth as auth_service
 from database import get_connection
 
 
+Username = Annotated[
+    str,
+    StringConstraints(
+        strip_whitespace=True,
+        min_length=3,
+        max_length=40,
+        pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]*$",
+    ),
+]
+LoginIdentifier = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=254),
+]
+VerificationCode = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, pattern=r"^\d{6}$"),
+]
+
+
 class RegisterUser(BaseModel):
-    username: str
-    email: EmailStr
-    password: str
+    username: Username
+    email: EmailStr = Field(max_length=254)
+    password: str = Field(min_length=12, max_length=72)
 
 
 class LoginUser(BaseModel):
-    identifier: str
-    password: str
+    identifier: LoginIdentifier
+    password: str = Field(min_length=1, max_length=72)
 
 
 class PasswordChange(BaseModel):
-    current_password: str
-    new_password: str
+    current_password: str = Field(min_length=1, max_length=72)
+    new_password: str = Field(min_length=12, max_length=72)
 
 
 class AccountCodeConfirmation(BaseModel):
-    code: str
+    code: VerificationCode
 
 
 class PasswordResetRequest(BaseModel):
-    email: EmailStr
+    email: EmailStr = Field(max_length=254)
 
 
 class PasswordResetConfirmation(BaseModel):
-    email: EmailStr
-    code: str
-    new_password: str
+    email: EmailStr = Field(max_length=254)
+    code: VerificationCode
+    new_password: str = Field(min_length=12, max_length=72)
 
 
 def create_auth_router(
@@ -64,7 +83,7 @@ def create_auth_router(
         connection = get_connection(path)
         try:
             existing_user = connection.execute(
-                "SELECT * FROM users WHERE email = ? OR username = ?",
+                "SELECT * FROM users WHERE lower(email) = lower(?) OR lower(username) = lower(?)",
                 (user.email, user.username),
             ).fetchone()
             if existing_user:
@@ -107,7 +126,7 @@ def create_auth_router(
             db_user = connection.execute(
                 """
                 SELECT id, username, email, password, role
-                FROM users WHERE email = ? OR username = ?
+                FROM users WHERE lower(email) = lower(?) OR lower(username) = lower(?)
                 """,
                 (user.identifier, user.identifier),
             ).fetchone()

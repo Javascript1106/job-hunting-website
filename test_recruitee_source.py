@@ -44,6 +44,18 @@ class RecruiteeSourceTests(unittest.TestCase):
         self.assertIn("Denver", records[0]["location"])
         self.assertIn("customer support experience", records[0]["requirements"])
         self.assertEqual(fetch.call_args.args[0], "https://example.recruitee.com/api/offers")
+        self.assertEqual(fetch.call_args.kwargs["max_bytes"], 10_000_000)
+
+    def test_configured_response_limit_is_forwarded_to_bounded_fetcher(self):
+        with patch(
+            "job_sources.recruitee.fetch_json", return_value={"offers": []}
+        ) as fetch:
+            recruitee.fetch_jobs({
+                "employer": "Large Employer",
+                "company_subdomain": "large-employer",
+                "max_response_bytes": 12_000_000,
+            })
+        self.assertEqual(fetch.call_args.kwargs["max_bytes"], 12_000_000)
 
     def test_rejects_unsafe_subdomain(self):
         with self.assertRaisesRegex(ValueError, "invalid Recruitee"):

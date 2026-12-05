@@ -12,7 +12,7 @@ from urllib.parse import urlsplit
 
 
 PROJECT_ROOT = Path(__file__).resolve().parent
-ASSET_VERSION = "20261109-v155"
+ASSET_VERSION = "20261201-v172"
 
 
 class MarkupInspector(HTMLParser):
@@ -68,6 +68,8 @@ class FrontendContractTests(unittest.TestCase):
         self.assertEqual(dashboard.count('class="dashboard-card-icon" aria-hidden="true"'), 5)
         self.assertIn("prefers-reduced-motion: reduce", self.styles)
         self.assertIn("forced-colors: active", self.styles)
+        self.assertIn("@keyframes pf-hero-float", self.styles)
+        self.assertIn(".home-feature-card::before", self.styles)
         self.assertIn(".main-nav.nav-open .nav-menu-icon", self.styles)
         self.assertIn('data-status="${escapeEmployerHtml(application.status)}"', self.script)
 
@@ -79,6 +81,9 @@ class FrontendContractTests(unittest.TestCase):
         self.assertNotIn("home-final-cta", home)
         self.assertEqual(home.count('class="home-section '), 2)
         self.assertIn('class="quick-path-more"', self.jobs)
+        self.assertIn('class="job-quick-path-controls"', self.jobs)
+        self.assertIn('class="job-quick-path-actions"', self.jobs)
+        self.assertIn('class="quick-path-extra-options"', self.jobs)
         self.assertIn('class="natural-job-search-compact"', self.jobs)
         self.assertNotIn("Not sure what filters to choose?", self.jobs)
         self.assertNotIn("learning-topic-list", learning)
@@ -104,9 +109,11 @@ class FrontendContractTests(unittest.TestCase):
         self.assertIn('id="jobSearchTransparency"', self.jobs)
         self.assertIn('id="jobSearchTransparencySummary"', self.jobs)
         self.assertIn("function updateJobSearchTransparency", self.script)
-        self.assertIn("Profile preferences off", self.script)
-        self.assertIn('id="teenStarterModeButton"', self.jobs)
-        self.assertIn("function toggleTeenStarterMode", self.script)
+        self.assertIn("No saved preferences", self.script)
+        self.assertIn('id="jobSourceNotes" class="job-source-notes" hidden', self.jobs)
+        self.assertIn('sourceNotes.hidden = ![attribution, himalayasAttribution, jobOpportunitiesAttribution]', self.script)
+        self.assertNotIn('id="teenStarterModeButton"', self.jobs)
+        self.assertNotIn("function toggleTeenStarterMode", self.script)
         self.assertIn("Listing confidence and match details", self.script)
         self.assertIn("function buildListingConfidenceSummary", self.script)
         self.assertIn('id="internalApplicationReview"', self.jobs)
@@ -126,7 +133,7 @@ class FrontendContractTests(unittest.TestCase):
         self.assertEqual(len(preset_names), len(set(preset_names)))
 
         mappings_match = re.search(
-            r"function applyQuickJobPreset\(preset\) \{\s*const mappings = \{(.*?)\n  \};",
+            r"const QUICK_JOB_PRESETS = \{(.*?)\n\};",
             self.script,
             re.DOTALL,
         )
@@ -230,6 +237,10 @@ class FrontendContractTests(unittest.TestCase):
             versions.update(version_pattern.findall(page.read_text(encoding="utf-8")))
         self.assertEqual(versions, {ASSET_VERSION})
         self.assertIn(f'pathforge-shell-{ASSET_VERSION}', self.worker)
+        self.assertIn(
+            f'navigator.serviceWorker.register("service-worker.js?v={ASSET_VERSION}")',
+            self.script,
+        )
 
     def test_service_worker_clones_assets_before_async_cache_work(self):
         clone_position = self.worker.index("const responseForCache = response.ok ? response.clone() : null")
@@ -310,10 +321,17 @@ class FrontendContractTests(unittest.TestCase):
         self.assertNotRegex(self.script, r"(?m)^loadLearningProgress\(\);$")
 
     def test_role_aware_workspace_and_account_navigation_exists(self):
-        self.assertIn('moreSummary.textContent = "Workspace"', self.script)
+        self.assertIn('moreSummary.textContent = "My activity"', self.script)
         self.assertIn('accountMenu.className = "nav-account"', self.script)
         self.assertIn('accountPanel.appendChild(logoutButton)', self.script)
         self.assertIn(".main-nav .nav-account-menu", self.styles)
+        self.assertNotIn('.main-nav .nav-links > a[href="index.html"]', self.styles)
+        self.assertIn('employerAccessLink.style.display = "none"', self.script)
+        self.assertNotIn(
+            '"learningCenterLink", "employerAccessLink",\n'
+            '            "messagesLink"',
+            self.script,
+        )
         self.assertIn("const installPromotionEnabled = false", self.script)
 
     def test_jobs_page_exposes_accessible_search_and_loading_states(self):
@@ -353,7 +371,8 @@ class FrontendContractTests(unittest.TestCase):
         self.assertLess(details_action, more_actions)
         self.assertLess(more_actions, compare_action)
         self.assertLess(compare_action, resume_action)
-        self.assertIn('aria-label="More actions for ${escapeEmployerHtml(job.title)}"', self.script)
+        self.assertIn('aria-label="More actions for ${escapeEmployerHtml(displayTitle)}"', self.script)
+        self.assertIn('>More actions</summary>', self.script)
         self.assertIn("Final job-discovery overrides", self.styles)
         self.assertIn("@media (prefers-reduced-motion: reduce)", self.styles)
         self.assertIn("Listing source &amp; verification", self.script)
@@ -361,7 +380,31 @@ class FrontendContractTests(unittest.TestCase):
         self.assertIn('data-action="toggle-job-evidence"', self.script)
         self.assertIn('function toggleJobEvidence(control)', self.script)
         self.assertIn('"toggle-job-evidence": () => toggleJobEvidence(control)', self.script)
+
+    def test_job_cards_keep_addresses_out_of_display_titles(self):
+        self.assertIn("function formatJobTitleDisplay(job)", self.script)
+        self.assertIn("const displayTitle = formatJobTitleDisplay(job)", self.script)
+        self.assertIn("<h2>${escapeEmployerHtml(displayTitle)}</h2>", self.script)
+        self.assertIn('/^five below$/i.test', self.script)
+        self.assertIn("storeNumberWithLocation", self.script)
+        self.assertIn('class="job-location-address"', self.script)
+        self.assertIn("function getJobVisibleAddress(job)", self.script)
+        self.assertIn("const hasStreetAddress", self.script)
+        self.assertIn('{ label: "Full address", value: fullLocation }', self.script)
+        self.assertIn('{ label: "Listed ZIP", value:', self.script)
+        self.assertNotIn('class="job-full-location"', self.script)
+        self.assertIn(".home-feature-section {\n  padding-bottom: 52px;", self.styles)
+        self.assertIn(".home-pathways-section {\n  padding-top: 52px;", self.styles)
         self.assertIn('.job-evidence-toggle[aria-expanded="true"]', self.styles)
+
+    def test_account_forms_expose_validation_limits_and_readable_errors(self):
+        register = (PROJECT_ROOT / "register.html").read_text(encoding="utf-8")
+        login = (PROJECT_ROOT / "login.html").read_text(encoding="utf-8")
+        self.assertIn('minlength="3"', register)
+        self.assertIn('maxlength="40"', register)
+        self.assertIn('pattern="[A-Za-z0-9][A-Za-z0-9._-]*"', register)
+        self.assertIn('maxlength="254"', login)
+        self.assertIn("function getApiErrorMessage(data, fallback)", self.script)
         self.assertIn(".job-evidence-content.hidden", self.styles)
         self.assertIn('content: "View details +"', self.styles)
         self.assertIn('content: "Hide details −"', self.styles)
@@ -389,15 +432,16 @@ class FrontendContractTests(unittest.TestCase):
         self.assertIn("fetchWithTimeout", self.script)
         self.assertIn('id="minimumPayFilter"', self.jobs)
         self.assertIn('id="remoteEligibilityFilter"', self.jobs)
-        self.assertIn('data-job-preset="age-14"', self.jobs)
-        self.assertIn('data-job-preset="age-15"', self.jobs)
+        self.assertNotIn('data-job-preset="age-14"', self.jobs)
+        self.assertNotIn('data-job-preset="age-15"', self.jobs)
         self.assertIn('data-job-preset="teen"', self.jobs)
-        self.assertIn("Minimum age 14+", self.jobs)
-        self.assertIn("Minimum age 15+", self.jobs)
-        self.assertIn("Minimum age 16+", self.jobs)
+        self.assertIn('value="teen">Teen-friendly jobs', self.jobs)
+        self.assertNotIn("Minimum age 14+", self.jobs)
+        self.assertNotIn("Minimum age 15+", self.jobs)
+        self.assertNotIn("Minimum age 16+", self.jobs)
         self.assertNotIn("Minimum age 16–17+", self.jobs)
-        self.assertIn("Older applicants can apply too", self.jobs)
-        self.assertIn('15[ -]?year[ -]?old', self.script)
+        self.assertIn("Cards label that difference", self.jobs)
+        self.assertIn('(14|15|16|17)[ -]?year[ -]?old', self.script)
         self.assertIn('id="resetQuickJobPresetsButton"', self.jobs)
         self.assertIn("function resetQuickJobPresets()", self.script)
         self.assertIn("Location and schedule", self.jobs)
@@ -408,11 +452,12 @@ class FrontendContractTests(unittest.TestCase):
         self.assertIn('data-job-preset="remote"', self.jobs)
         self.assertIn('data-job-preset="recent"', self.jobs)
         self.assertIn('data-job-preset="accommodation"', self.jobs)
-        self.assertIn('data-job-preset="direct-apply"', self.jobs)
+        self.assertNotIn('data-job-preset="direct-apply"', self.jobs)
         self.assertIn('remote: ["remoteFilter", "remote"]', self.script)
         self.assertIn('recent: ["datePostedFilter", "7"]', self.script)
         self.assertIn('accommodation: ["listingQualityFilter", "accommodation"]', self.script)
-        self.assertIn('"direct-apply": ["applicationFeatureFilter", "direct_apply"]', self.script)
+        self.assertNotIn('<option value="direct_apply">', self.jobs)
+        self.assertNotIn('easy-apply-badge">Apply on PathForge', self.script)
         self.assertIn('id="queryModeFilter"', self.jobs)
         self.assertIn('query_mode: document.getElementById("queryModeFilter")', self.script)
         self.assertIn('name="jobExclusion"', self.jobs)
@@ -509,8 +554,23 @@ class FrontendContractTests(unittest.TestCase):
 
     def test_job_cards_use_city_state_and_preserve_full_address(self):
         self.assertIn("function getPrimaryJobLocation(location, job = null)", self.script)
-        self.assertIn("Full listed address:", self.script)
+        self.assertIn("function getJobVisibleAddress(job)", self.script)
+        self.assertIn('class="job-location-address"', self.script)
         self.assertIn("getPrimaryJobLocation(rawLocation, job)", self.script)
+        self.assertIn('aria-label="Additional job locations"', self.script)
+        self.assertIn("locations.slice(1).map", self.script)
+
+    def test_long_location_lists_are_collapsed_by_default(self):
+        self.assertIn("const isLongCommaSeparatedList", self.script)
+        self.assertIn("Multiple eligible locations", self.script)
+        self.assertIn("View full list", self.script)
+        self.assertIn('class="job-location-full-list"', self.script)
+        self.assertIn(".job-location-full-list", self.styles)
+
+    def test_adult_age_badge_explanation_uses_the_actual_minimum(self):
+        self.assertIn("const confirmedMinimumAge = Number(job.minimum_age);", self.script)
+        self.assertIn("must be at least ${adultAgeText}", self.script)
+        self.assertNotIn('must be at least 18.\")', self.script)
 
     def test_updated_badge_ignores_routine_sync_timestamps(self):
         snapshot_function = re.search(

@@ -66,6 +66,18 @@ class AshbySourceTests(unittest.TestCase):
                     "jobUrl": "https://jobs.ashbyhq.com/example/job-unlisted",
                 },
                 {
+                    "id": "job-without-title",
+                    "title": "",
+                    "location": "United States",
+                    "address": {"postalAddress": {
+                        "addressCountry": "United States",
+                    }},
+                    "secondaryLocations": [],
+                    "isListed": True,
+                    "isRemote": False,
+                    "jobUrl": "https://jobs.ashbyhq.com/example/job-without-title",
+                },
+                {
                     "id": "job-non-us",
                     "title": "London Role",
                     "location": "London",
@@ -94,7 +106,10 @@ class AshbySourceTests(unittest.TestCase):
         self.assertEqual(records[0]["salary_max"], 25.0)
         self.assertEqual(records[0]["salary_period"], "hour")
         self.assertTrue(records[0]["is_remote"])
-        self.assertIn("Denver", records[1]["location"])
+        self.assertEqual(
+            records[1]["location"],
+            "Denver, Colorado, United States",
+        )
         self.assertIsNone(records[0]["application_deadline"])
         self.assertIn("includeCompensation=true", fetch.call_args.args[0])
         self.assertEqual(
@@ -132,6 +147,23 @@ class AshbySourceTests(unittest.TestCase):
                 "remote_only": True,
             })
         self.assertEqual(records, [])
+
+    def test_separate_cities_are_not_merged_into_a_false_city_state_pair(self):
+        job = {
+            "location": "San Francisco",
+            "address": {"postalAddress": {
+                "addressCountry": "United States",
+            }},
+            "secondaryLocations": [{
+                "location": "New York",
+                "address": {"addressCountry": "United States"},
+            }],
+        }
+
+        self.assertEqual(
+            ashby._location_text(job),
+            "San Francisco; New York",
+        )
 
 
 if __name__ == "__main__":

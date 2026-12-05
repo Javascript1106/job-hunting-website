@@ -56,15 +56,35 @@ def _has_us_location(job):
 def _location_text(job):
     locations = []
     primary = plain_text(job.get("location"))
-    if primary:
+    primary_record = {
+        "location": job.get("location"),
+        "address": job.get("address"),
+    }
+    generic_labels = {
+        "multiple locations",
+        "multiple offices",
+        "various locations",
+    }
+    if (
+        primary
+        and primary.lower() not in generic_labels
+        and _is_us_location(primary_record)
+    ):
         locations.append(primary)
     locations.extend(
         plain_text(location.get("location"))
         for location in job.get("secondaryLocations") or []
-        if _is_us_location(location) and location.get("location")
+        if (
+            _is_us_location(location)
+            and location.get("location")
+            and plain_text(location.get("location")).lower()
+                not in generic_labels
+        )
     )
     unique_locations = list(dict.fromkeys(locations))
-    return ", ".join(unique_locations[:4]) or "United States"
+    # A semicolon keeps separate cities from being mistaken for a city/state
+    # pair by card formatting (for example, "San Francisco, New York").
+    return "; ".join(unique_locations[:4]) or "United States"
 
 
 def _salary_fields(job):
@@ -119,6 +139,8 @@ def fetch_jobs(configuration):
             continue
 
         title = plain_text(job.get("title"))
+        if not title:
+            continue
         description_source = (
             job.get("descriptionPlain")
             or job.get("descriptionHtml")

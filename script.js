@@ -460,7 +460,7 @@ function formatJobSalary(job) {
   ) {
     const employerPay = String(job.pay || "").trim();
 
-    return employerPay && employerPay !== "Not listed"
+    return employerPay && employerPay.toLowerCase() !== "not listed"
       ? employerPay
       : "Not listed";
   }
@@ -1076,9 +1076,85 @@ function formatJobLocationDisplay(location, job = null) {
   return `${firstLocation} + ${remainingCount} more ${remainingCount === 1 ? "location" : "locations"}`;
 }
 
+function formatJobTitleDisplay(job) {
+  const title = String(job?.title || "").replace(/\s+/g, " ").trim();
+  if (!title || getJobWorkSetting(job) === "Remote") return title;
+
+  const primaryLocation = getPrimaryJobLocation(job?.location, job);
+  const locationMatch = primaryLocation.match(/^(.+),\s*([A-Z]{2})$/);
+  if (!locationMatch) return title;
+
+  const city = locationMatch[1].replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const state = locationMatch[2];
+  const duplicatedLocation = new RegExp(
+    `\\s+(?:[-–—|,:]\\s*)?${city}\\s*,?\\s*${state}(?:\\s+\\d{5}(?:-\\d{4})?)?\\s*$`,
+    "i"
+  );
+  let cleanedTitle = title
+    .replace(duplicatedLocation, "")
+    .replace(/\s*[-–—|,:]\s*$/, "")
+    .trim();
+
+  if (cleanedTitle === title) {
+    const duplicatedCity = new RegExp(`\\s+[-–—|,:]\\s*${city}\\s*$`, "i");
+    cleanedTitle = title.replace(duplicatedCity, "").trim();
+  }
+
+  if (/^five below$/i.test(String(job?.company || "").trim())) {
+    const storeNumberWithLocation = cleanedTitle.match(/^(.*?[-#]\s*\d{3,6})(?:\s+.+)$/);
+    if (storeNumberWithLocation) cleanedTitle = storeNumberWithLocation[1].trim();
+  }
+
+  return cleanedTitle.length >= 3 ? cleanedTitle : title;
+}
+
+function getJobVisibleAddress(job) {
+  const fullLocation = getGeographicJobLocation(job?.location, job);
+  const primaryLocation = formatJobLocationDisplay(job?.location, job);
+  const hasStreetAddress = (
+    /\bP\.?\s*O\.?\s+Box\s+\d+\b/i.test(fullLocation)
+    || /\b\d{1,6}\s+[A-Za-z0-9.'# -]{2,}\b(?:street|st|road|rd|avenue|ave|boulevard|blvd|drive|dr|lane|ln|court|ct|parkway|pkwy|highway|hwy|way|circle|cir|plaza|square|sq)\b/i.test(fullLocation)
+  );
+  if (
+    getJobLocationParts(fullLocation).length <= 1
+    && fullLocation !== primaryLocation
+    && fullLocation !== "Location not listed"
+    && hasStreetAddress
+  ) {
+    return { label: "Full address", value: fullLocation };
+  }
+
+  const primaryMatch = primaryLocation.match(/^(.+),\s*([A-Z]{2})$/);
+  if (!primaryMatch) return null;
+  const city = primaryMatch[1].replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const state = primaryMatch[2];
+  const titleLocation = String(job?.title || "").match(
+    new RegExp(`(${city}\\s*,?\\s*${state}\\s+\\d{5}(?:-\\d{4})?)\\s*$`, "i")
+  );
+  return titleLocation
+    ? { label: "Listed ZIP", value: titleLocation[1].replace(/\s*,?\s*([A-Z]{2})\s+/i, ", $1 ") }
+    : null;
+}
+
 function buildJobLocationMarkup(location, job = null) {
   const rawLocation = getGeographicJobLocation(location, job);
   const locations = getJobLocationParts(rawLocation);
+  const isLongCommaSeparatedList = (
+    locations.length <= 1
+    && rawLocation.length > 100
+    && (rawLocation.match(/,/g) || []).length >= 4
+  );
+  if (isLongCommaSeparatedList) {
+    return `<details class="job-location-details job-location-list-condensed">
+      <summary>
+        <span class="job-location-primary">Multiple eligible locations</span>
+        <span class="job-location-more job-location-more-open">View full list</span>
+        <span class="job-location-more job-location-more-close">Hide list</span>
+        <span class="job-location-chevron" aria-hidden="true"></span>
+      </summary>
+      <div class="job-location-full-list" aria-label="Eligible job locations">${escapeEmployerHtml(rawLocation)}</div>
+    </details>`;
+  }
   if (locations.length <= 1) {
     return escapeEmployerHtml(getPrimaryJobLocation(rawLocation, job));
   }
@@ -1092,8 +1168,8 @@ function buildJobLocationMarkup(location, job = null) {
       <span class="job-location-more job-location-more-close">Hide locations</span>
       <span class="job-location-chevron" aria-hidden="true"></span>
     </summary>
-    <ul aria-label="All available job locations">
-      ${locations.map(item => `<li>${escapeEmployerHtml(item)}</li>`).join("")}
+    <ul aria-label="Additional job locations">
+      ${locations.slice(1).map(item => `<li>${escapeEmployerHtml(item)}</li>`).join("")}
     </ul>
   </details>`;
 }
@@ -1407,7 +1483,7 @@ function buildWhyThisResult(job) {
     reasons.push(
       locationMode === "exact"
         ? "Its listed city or ZIP matches your exact-location search."
-        : "Its listed location matches your search area; nearby areas may also appear."
+        : "Its listed location matches your search."
     );
   }
   if (!reasons.length) reasons.push("It is an active listing that matches the filters currently selected.");
@@ -1421,11 +1497,13 @@ function updateJobSearchTransparency({ queryMode, locationMode, sort }) {
   const personalized = Boolean(opportunityFitProfile);
   const locationLabel = sharedJobLocation
     ? "Current area"
-    : locationMode === "exact" ? "Exact location" : "Nearby areas allowed";
-  summary.textContent = `${queryMode === "strict" ? "Strict" : "Broad"} match · ${locationLabel} · ${personalized ? "Profile preferences on" : "Profile preferences off"}`;
+    : locationMode === "exact" ? "Exact location only" : "Listed place matching";
+  const keywordLabel = queryMode === "strict" ? "Exact search terms" : "Related terms included";
+  const preferenceLabel = personalized ? "Using saved preferences" : "No saved preferences";
+  summary.textContent = `${keywordLabel} · ${locationLabel} · ${preferenceLabel}`;
   details.innerHTML = `
     <li><strong>Keywords:</strong> ${queryMode === "strict" ? "All important search concepts must match." : "Related wording and common title variations may match."}</li>
-    <li><strong>Location:</strong> ${sharedJobLocation ? "Approximate nearby matching uses coordinates only in this browser." : locationMode === "exact" ? "PathForge requires the listed city or ZIP to match." : "PathForge may include nearby areas and labels this choice visibly."}</li>
+    <li><strong>Location:</strong> ${sharedJobLocation ? "Approximate nearby matching uses coordinates only in this browser." : locationMode === "exact" ? "PathForge requires the listed place to match." : "PathForge searches the locations written in the listings."}</li>
     <li><strong>Ordering:</strong> ${sort === "recommended" ? "Best Match uses visible terms, location, freshness, and listing completeness." : `Results use the selected ${sort.replace("-", " ")} order.`} It does not predict hiring outcomes.</li>
     <li><strong>Personalization:</strong> ${personalized ? "Your saved work preferences may help order otherwise matching jobs. You can turn personalized guidance off in Settings." : "No saved work-preference profile is currently affecting these results."}</li>
   `;
@@ -1491,6 +1569,11 @@ function updateCareerOneStopAttribution() {
     jobOpportunitiesAttribution.hidden = !allJobs.some(
       job => String(job.source || "").toLowerCase() === "job opportunities api"
     );
+  }
+  const sourceNotes = document.getElementById("jobSourceNotes");
+  if (sourceNotes) {
+    sourceNotes.hidden = ![attribution, himalayasAttribution, jobOpportunitiesAttribution]
+      .some(item => item && !item.hidden);
   }
 }
 
@@ -1563,20 +1646,17 @@ function displayJobs(jobs, append = false, pageSize = INITIAL_JOB_PAGE_SIZE) {
     const isReported = reportedJobIds.has(job.id);
     const linkUnavailable = job.link_status === "unavailable";
     const viewState = getJobViewState(job);
+    const displayTitle = formatJobTitleDisplay(job);
 
     const officialListingUrl = job.source_url || job.application_url;
     const detailsId = `job-details-${job.id}`;
-    const fullListedLocation = getGeographicJobLocation(job.location, job);
     const primaryListedLocation = formatJobLocationDisplay(job.location, job);
-    const hasAdditionalAddressDetail = (
-      getJobLocationParts(fullListedLocation).length <= 1
-      && fullListedLocation !== primaryListedLocation
-    );
+    const visibleAddress = getJobVisibleAddress(job);
 
     jobCard.innerHTML = `
       <div class="job-card-heading">
         <div class="job-card-title-group">
-          <h3>${escapeEmployerHtml(job.title)}</h3>
+          <h2>${escapeEmployerHtml(displayTitle)}</h2>
           <p class="job-card-company">
             <a href="company.html?name=${encodeURIComponent(job.company)}">${escapeEmployerHtml(job.company)}</a>
             <span class="job-source-indicator" title="${escapeEmployerHtml(job.trust_label || "Limited verification")}" aria-label="${escapeEmployerHtml(job.trust_label || "Limited verification")}">✓</span>
@@ -1610,7 +1690,10 @@ function displayJobs(jobs, append = false, pageSize = INITIAL_JOB_PAGE_SIZE) {
       <dl class="job-card-metadata">
         <div>
           <dt>Location</dt>
-          <dd>${buildJobLocationMarkup(job.location, job)}</dd>
+          <dd>
+            ${buildJobLocationMarkup(job.location, job)}
+            ${visibleAddress ? `<small class="job-location-address"><strong>${escapeEmployerHtml(visibleAddress.label)}:</strong> ${escapeEmployerHtml(visibleAddress.value)}</small>` : ""}
+          </dd>
         </div>
         <div>
           <dt>Work setting</dt>
@@ -1622,7 +1705,7 @@ function displayJobs(jobs, append = false, pageSize = INITIAL_JOB_PAGE_SIZE) {
         </div>
         <div>
           <dt>${getJobPayLabel(job)}</dt>
-          <dd>${escapeEmployerHtml(formatJobSalary(job))}${job.pay_evidence ? `<small class="job-metadata-evidence">${escapeEmployerHtml(job.pay_evidence)}</small>` : ""}</dd>
+          <dd>${escapeEmployerHtml(formatJobSalary(job))}${job.pay_evidence && formatJobSalary(job) !== "Not listed" ? `<small class="job-metadata-evidence">${escapeEmployerHtml(job.pay_evidence)}</small>` : ""}</dd>
         </div>
       </dl>
 
@@ -1647,7 +1730,6 @@ function displayJobs(jobs, append = false, pageSize = INITIAL_JOB_PAGE_SIZE) {
       <div id="${detailsId}" class="job-details hidden">
         <div class="job-detail-highlights" aria-label="Additional listing highlights">
           <span class="job-trust-badge ${getJobTrustBadgeClass(job)}">${escapeEmployerHtml(job.trust_label || "Limited Verification")}</span>
-          ${job.application_method === "pathforge" ? `<span class="job-highlight-badge easy-apply-badge">Apply on PathForge</span>` : ""}
           ${job.application_method === "employer_website" ? `<span class="external-job-badge">Employer website</span>` : ""}
           ${hasJobAccommodationInformation(job) ? `<span class="job-highlight-badge accommodation-info-badge">Accommodation information</span>` : ""}
           ${getJobApplicationFeatures(job).no_cover_letter ? `<span class="job-highlight-badge no-cover-letter-badge">No cover letter required</span>` : ""}
@@ -1656,13 +1738,6 @@ function displayJobs(jobs, append = false, pageSize = INITIAL_JOB_PAGE_SIZE) {
           ${responseDays ? `<span class="job-highlight-badge response-time-badge">Often replies in ${responseDays} ${responseDays === 1 ? "day" : "days"}</span>` : ""}
           ${job.duplicate_count > 1 ? `<span class="job-highlight-badge duplicate-job-badge">${job.duplicate_count} matching listings grouped</span>` : ""}
         </div>
-        ${hasAdditionalAddressDetail ? `
-          <p class="job-full-location">
-            <strong>Full listed address:</strong>
-            ${escapeEmployerHtml(fullListedLocation)}
-          </p>
-        ` : ""}
-
         ${(() => {
           const qualificationPreview = buildQualificationPreview(job);
           return `<div class="job-qualification-preview">
@@ -1759,7 +1834,7 @@ function displayJobs(jobs, append = false, pageSize = INITIAL_JOB_PAGE_SIZE) {
         </button>
 
         <details class="job-secondary-actions">
-          <summary aria-label="More actions for ${escapeEmployerHtml(job.title)}">More</summary>
+          <summary aria-label="More actions for ${escapeEmployerHtml(displayTitle)}">More actions</summary>
           <div class="job-secondary-actions-menu">
             <label class="compare-job-control"><input type="checkbox" data-action="compare-job" data-job-id="${job.id}" ${comparedJobIds.has(Number(job.id)) ? "checked" : ""}><span>Compare job</span></label>
             <a class="tailor-resume-button" href="resume.html?job=${job.id}">Review résumé</a>
@@ -1793,8 +1868,8 @@ function displayJobs(jobs, append = false, pageSize = INITIAL_JOB_PAGE_SIZE) {
   displayedJobCount += nextJobs.length;
   if (resultCount) {
     resultCount.textContent =
-      `${Number(jobSearchTotal).toLocaleString()} job${jobSearchTotal === 1 ? "" : "s"} found`
-      + (jobCatalogLoading ? " · refreshing…" : "");
+      jobCatalogLoading ? "Updating results…" :
+        `${Number(jobSearchTotal).toLocaleString()} job${jobSearchTotal === 1 ? "" : "s"} found`;
   }
   if (loadMoreButton) {
     const reachedEnd = displayedJobCount >= jobs.length && !jobSearchHasMore;
@@ -1921,6 +1996,7 @@ async function loadCompleteJobDetails(jobCard, button) {
   if (!job?.details_truncated) return true;
 
   const originalText = button.textContent;
+  const hadFocus = document.activeElement === button;
   button.disabled = true;
   button.textContent = "Loading Details…";
   try {
@@ -1949,6 +2025,9 @@ async function loadCompleteJobDetails(jobCard, button) {
   } finally {
     button.disabled = false;
     button.textContent = originalText;
+    if (hadFocus && document.activeElement === document.body) {
+      button.focus({ preventScroll: true });
+    }
   }
 }
 
@@ -3320,6 +3399,10 @@ function getTeenEligibilityBadge(job) {
   if (job.age_label) {
     const confirmed = String(job.age_eligibility || "").startsWith("confirmed_");
     const adultOnly = job.age_eligibility === "confirmed_18_plus";
+    const confirmedMinimumAge = Number(job.minimum_age);
+    const adultAgeText = Number.isFinite(confirmedMinimumAge)
+      ? confirmedMinimumAge
+      : 18;
     return {
       label: job.age_label,
       className: adultOnly
@@ -3328,7 +3411,7 @@ function getTeenEligibilityBadge(job) {
       title: adultOnly
         ? (String(job.source || "").toLowerCase() === "himalayas"
           ? "Himalayas limits use of its services to people age 18 or older. This is a platform rule, not an employer-stated hiring minimum."
-          : "The official employer posting states that applicants must be at least 18.")
+          : `The official employer posting states that applicants must be at least ${adultAgeText}.`)
         : confirmed
           ? "The official employer posting states this minimum age. Local work-hour and permit rules may still apply."
         : "The role appears suitable for a first job, but the employer did not state a minimum age. Confirm eligibility before applying."
@@ -3352,6 +3435,7 @@ function getTeenEligibilityBadge(job) {
 
 function jobMatchesApplicantAge(job, selectedAge) {
   if (selectedAge === "all") return true;
+  if (selectedAge === "teen") return isTeenFriendlyJob(job);
   const statedMinimumAge = getJobMinimumAge(job);
   if (!Number.isFinite(statedMinimumAge)) return false;
   if (selectedAge === "age-14") return statedMinimumAge === 14;
@@ -3543,10 +3627,12 @@ function renderActiveJobFilters(filters) {
   });
   const advancedFilterCount = document.getElementById("advancedFilterCount");
   if (advancedFilterCount) {
-    const secondaryCount = activeFilters.filter(filter => ![
-      "jobSearchInput",
-      "locationSearchInput"
-    ].includes(filter.controlId)).length;
+    const secondaryCount = activeFilters.filter(filter => {
+      if (["jobSearchInput", "locationSearchInput"].includes(filter.controlId)) return false;
+      return !Object.values(QUICK_JOB_PRESETS).some(([id, value]) =>
+        id === filter.controlId && document.getElementById(id)?.value === value
+      );
+    }).length;
     advancedFilterCount.hidden = secondaryCount === 0;
     advancedFilterCount.textContent = secondaryCount
       ? `${secondaryCount} filter${secondaryCount === 1 ? "" : "s"} active`
@@ -3631,9 +3717,8 @@ function filterJobs(refreshFromServer = true) {
   const exclusions = new Set([...document.querySelectorAll('input[name="jobExclusion"]:checked')].map(input => input.value));
   const selectedSort = jobSortSelect?.value || "recommended";
   const teenGuidance = document.getElementById("teenJobFilterGuidance");
-  if (teenGuidance) teenGuidance.hidden = !["age-14", "age-15", "age-16-17"].includes(selectedAgeFit);
+  if (teenGuidance) teenGuidance.hidden = !["teen", "age-14", "age-15", "age-16-17"].includes(selectedAgeFit);
   updateQuickJobPresetStates();
-  updateTeenStarterModeState();
   scheduleJobSearchHistory({
     query: jobSearchInput.value.trim(),
     location: locationSearchInput.value.trim(),
@@ -3807,16 +3892,13 @@ function filterJobs(refreshFromServer = true) {
 
 function updateQuickJobPresetStates() {
   const activePresets = {
-    "age-14": document.getElementById("ageFitFilter")?.value === "age-14",
-    "age-15": document.getElementById("ageFitFilter")?.value === "age-15",
-    teen: document.getElementById("ageFitFilter")?.value === "age-16-17",
+    teen: document.getElementById("ageFitFilter")?.value === "teen",
     "first-job": document.getElementById("experienceFilter")?.value === "first-job",
     "part-time": document.getElementById("employmentTypeFilter")?.value === "part-time",
     "pay-listed": document.getElementById("listingQualityFilter")?.value === "pay",
     remote: document.getElementById("remoteFilter")?.value === "remote",
     recent: document.getElementById("datePostedFilter")?.value === "7",
-    accommodation: document.getElementById("listingQualityFilter")?.value === "accommodation",
-    "direct-apply": document.getElementById("applicationFeatureFilter")?.value === "direct_apply"
+    accommodation: document.getElementById("listingQualityFilter")?.value === "accommodation"
   };
   document.querySelectorAll("[data-job-preset]").forEach(button => {
     button.setAttribute(
@@ -3850,52 +3932,18 @@ function resetQuickJobPresets() {
   document.querySelector("[data-job-preset]")?.focus();
 }
 
-function teenStarterModeIsActive() {
-  return document.getElementById("ageFitFilter")?.value === "age-16-17"
-    && document.getElementById("experienceFilter")?.value === "first-job"
-    && document.getElementById("employmentTypeFilter")?.value === "part-time"
-    && ["senior", "commission"].every(value =>
-      document.querySelector(`input[name="jobExclusion"][value="${value}"]`)?.checked
-    );
-}
-
-function updateTeenStarterModeState() {
-  const button = document.getElementById("teenStarterModeButton");
-  if (button) button.setAttribute("aria-pressed", String(teenStarterModeIsActive()));
-}
-
-function toggleTeenStarterMode() {
-  const clearing = teenStarterModeIsActive();
-  const values = {
-    ageFitFilter: clearing ? "all" : "age-16-17",
-    experienceFilter: clearing ? "all" : "first-job",
-    employmentTypeFilter: clearing ? "all" : "part-time"
-  };
-  Object.entries(values).forEach(([id, value]) => {
-    const control = document.getElementById(id);
-    if (control) control.value = value;
-  });
-  ["senior", "commission"].forEach(value => {
-    const checkbox = document.querySelector(`input[name="jobExclusion"][value="${value}"]`);
-    if (checkbox) checkbox.checked = !clearing;
-  });
-  filterJobs();
-}
-
-function applyQuickJobPreset(preset) {
-  const mappings = {
-    "age-14": ["ageFitFilter", "age-14"],
-    "age-15": ["ageFitFilter", "age-15"],
-    teen: ["ageFitFilter", "age-16-17"],
+const QUICK_JOB_PRESETS = {
+    teen: ["ageFitFilter", "teen"],
     "first-job": ["experienceFilter", "first-job"],
     "part-time": ["employmentTypeFilter", "part-time"],
     "pay-listed": ["listingQualityFilter", "pay"],
     remote: ["remoteFilter", "remote"],
     recent: ["datePostedFilter", "7"],
-    accommodation: ["listingQualityFilter", "accommodation"],
-    "direct-apply": ["applicationFeatureFilter", "direct_apply"]
-  };
-  const mapping = mappings[preset];
+    accommodation: ["listingQualityFilter", "accommodation"]
+};
+
+function applyQuickJobPreset(preset) {
+  const mapping = QUICK_JOB_PRESETS[preset];
   if (!mapping) return;
   const control = document.getElementById(mapping[0]);
   if (!control) return;
@@ -4058,15 +4106,9 @@ function applyNaturalJobSearch() {
   if (/\b(remote|work from home|work at home)\b/.test(text)) { remote.value = "remote"; applied.push("remote"); }
   else if (/\bhybrid\b/.test(text)) { remote.value = "hybrid"; applied.push("hybrid"); }
   else if (/\b(on[ -]?site|in person)\b/.test(text)) { remote.value = "onsite"; applied.push("on-site"); }
-  if (/\b(age[ -]?14|14[ -]?year[ -]?old|14yo)\b/.test(text) && ageFit) {
-    ageFit.value = "age-14";
-    applied.push("jobs for age 14");
-  } else if (/\b(age[ -]?15|15[ -]?year[ -]?old|15yo)\b/.test(text) && ageFit) {
-    ageFit.value = "age-15";
-    applied.push("jobs for age 15");
-  } else if (/\b(age[ -]?(16|17)|(16|17)[ -]?year[ -]?old|(16|17)yo|teen|teenager|high school student|under 18|first job)\b/.test(text) && ageFit) {
-    ageFit.value = "age-16-17";
-    applied.push("jobs for ages 16–17");
+  if (/\b(age[ -]?(14|15|16|17)|(14|15|16|17)[ -]?year[ -]?old|(14|15|16|17)yo|teen|teenager|high school student|under 18|first job)\b/.test(text) && ageFit) {
+    ageFit.value = "teen";
+    applied.push("teen-friendly jobs");
   }
   const categoryPatterns = [
     ["Warehouse", /\b(warehouse|forklift|picker|packer|shipping|receiving|stocker|fulfillment)\b/],
@@ -4739,11 +4781,6 @@ window.onload = function() {
     );
   });
   resetQuickPresetsButton?.addEventListener("click", resetQuickJobPresets);
-  document.getElementById("teenStarterModeButton")?.addEventListener(
-    "click",
-    toggleTeenStarterMode
-  );
-
   if (categoryFilter) {
     categoryFilter.addEventListener("change", filterJobs);
   }
@@ -4955,6 +4992,18 @@ function initializeAuthAccountChoice() {
 
 document.addEventListener("DOMContentLoaded", initializeAuthAccountChoice);
 
+function getApiErrorMessage(data, fallback) {
+    const detail = data?.detail;
+    if (typeof detail === "string" && detail.trim()) return detail;
+    if (Array.isArray(detail)) {
+        const messages = detail
+            .map(item => typeof item?.msg === "string" ? item.msg.replace(/^Value error,\s*/i, "") : "")
+            .filter(Boolean);
+        if (messages.length) return [...new Set(messages)].join(" ");
+    }
+    return fallback;
+}
+
 function initializeContextualLogin() {
     if (!document.getElementById("loginForm")) return;
     const requestedPage = new URLSearchParams(window.location.search).get("next");
@@ -5009,7 +5058,7 @@ if (registerForm) {
 
             if (!response.ok) {
                 message.classList.remove("success-message");
-                message.textContent = data.detail || "Registration failed.";
+                message.textContent = getApiErrorMessage(data, "Registration failed.");
                 return;
             }
 
@@ -5071,7 +5120,7 @@ if (loginForm) {
 
             if (!response.ok) {
                 message.classList.remove("success-message");
-                message.textContent = data.detail || "Login failed.";
+                message.textContent = getApiErrorMessage(data, "Login failed.");
                 return;
             }
 
@@ -5312,7 +5361,7 @@ async function checkLoginStatus() {
             }
 
             if (employerAccessLink) {
-                employerAccessLink.style.display = "inline";
+                employerAccessLink.style.display = "none";
             }
         }
 
@@ -5385,7 +5434,6 @@ function organizePrimaryNavigation(role) {
         }
         moveIntoMore([
             "applicationsLink", "savedJobsLink",
-            "learningCenterLink", "employerAccessLink",
             "messagesLink", "analyticsLink", "searchHistoryLink",
         ]);
     } else if (role === "employer") {
@@ -5427,8 +5475,8 @@ function organizePrimaryNavigation(role) {
     const moreSummary = moreMenu?.querySelector("summary");
     if (moreMenu && morePanel) {
         moreMenu.classList.toggle("hidden", morePanel.children.length === 0);
-        moreSummary.textContent = "Workspace";
-        moreSummary.setAttribute("aria-label", "Open workspace navigation");
+        moreSummary.textContent = "My activity";
+        moreSummary.setAttribute("aria-label", "Open job-search activity navigation");
         moreMenu.classList.toggle(
             "has-current-page",
             Boolean(morePanel.querySelector('[aria-current="page"]'))
@@ -5755,8 +5803,6 @@ async function protectEmployerPage() {
             window.location.href = "employer-access.html";
             return;
         }
-
-        console.log("Employer access confirmed:", user.username);
 
     } catch (error) {
         console.error(
@@ -13498,7 +13544,7 @@ function initializePwaSupport() {
   }
   if ("serviceWorker" in navigator && window.location.protocol.startsWith("http")) {
     window.addEventListener("load", () => {
-      navigator.serviceWorker.register("service-worker.js").catch(error => console.error("Offline support could not start:", error));
+      navigator.serviceWorker.register("service-worker.js?v=20261201-v172").catch(error => console.error("Offline support could not start:", error));
     });
   }
 

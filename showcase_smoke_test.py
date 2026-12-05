@@ -5,6 +5,7 @@ import time
 from pathlib import Path
 
 import main
+from app_config import validate_production_origins, trusted_hosts_from_origins
 
 
 STATIC_TARGETS = (
@@ -13,6 +14,11 @@ STATIC_TARGETS = (
     ("resource_center", "learning-center.html", ("resource-topic-nav", "careerAssistant")),
     ("login_page", "login.html", ("loginForm", "loginSubmitButton")),
     ("registration_page", "register.html", ("registerForm", "registerSubmitButton")),
+    ("dashboard", "dashboard.html", ("dashboard", "PathForge")),
+    ("saved_jobs", "saved-jobs.html", ("saved", "PathForge")),
+    ("applications", "applications.html", ("application", "PathForge")),
+    ("employer_workspace", "employer.html", ("employer", "PathForge")),
+    ("admin_moderation", "admin-moderation.html", ("moderation", "PathForge")),
 )
 
 
@@ -47,6 +53,23 @@ def run_showcase_smoke_test():
             and root_redirect.status_code == 307
             and root_redirect.headers.get("location") == "/index.html"
         ),
+    })
+    try:
+        sample_origins = validate_production_origins([
+            "https://showcase.pathforge.example"
+        ])
+        production_config_passed = (
+            sample_origins == ["https://showcase.pathforge.example"]
+            and trusted_hosts_from_origins(sample_origins)
+            == ["showcase.pathforge.example"]
+        )
+    except ValueError:
+        production_config_passed = False
+    results.append({
+        "name": "production_origin_validation",
+        "path": "PATHFORGE_ALLOWED_ORIGINS",
+        "elapsed_ms": 0,
+        "passed": production_config_passed,
     })
     started = time.perf_counter()
     try:

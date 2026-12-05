@@ -17,6 +17,7 @@ from job_sources import (
     himalayas,
     job_opportunities,
     lever,
+    phenom,
     recruitee,
     smartrecruiters,
     usajobs,
@@ -223,6 +224,7 @@ def sync_all(mark_stale=False, progress=None, employer_filter=None, database_pat
         ("lever", lever.fetch_jobs),
         ("smartrecruiters", smartrecruiters.fetch_jobs),
         ("ashby", ashby.fetch_jobs),
+        ("phenom", phenom.fetch_jobs),
         ("recruitee", recruitee.fetch_jobs),
         ("workable", workable.fetch_jobs),
         ("workday", workday.fetch_jobs),
@@ -540,7 +542,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(
         description=(
             "Synchronize authorized Greenhouse, Lever, "
-            "SmartRecruiters, Ashby, Recruitee, Workable, "
+            "SmartRecruiters, Ashby, Phenom, Recruitee, Workable, "
             "Workday, USAJOBS, CareerOneStop, and Himalayas listings "
             "into PathForge."
         )

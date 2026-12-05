@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Find Jobs - PathForge</title>
   <link rel="icon" type="image/svg+xml" href="assets/branding/pathforge-favicon.svg">
-  <link rel="stylesheet" href="style.css?v=20261109-v155">
+  <link rel="stylesheet" href="style.css?v=20261201-v172">
 </head>
 
 <body class="jobs-page">
@@ -94,10 +94,11 @@
 
     <form id="jobSearchForm" class="job-search-bar" role="search">
       <label class="visually-hidden" for="jobSearchInput">Job title, skill, or employer</label>
-      <input id="jobSearchInput" type="search" placeholder="Job title, skill, or employer">
+      <input id="jobSearchInput" name="query" type="search" placeholder="Job title, skill, or employer">
       <label class="visually-hidden" for="locationSearchInput">City, state, or ZIP code</label>
       <input
         id="locationSearchInput"
+        name="location"
         type="search"
         aria-label="Search by city, state, or ZIP code"
         placeholder="City, state, or ZIP code"
@@ -120,26 +121,26 @@
     <section class="job-quick-paths" aria-labelledby="jobQuickPathsTitle">
       <div>
         <strong id="jobQuickPathsTitle">Quick paths</strong>
-        <span>Start with a useful filter. Minimum ages mean that age or older.</span>
+        <span>Start with one useful filter, then refine it if needed.</span>
       </div>
-      <div class="job-quick-path-buttons">
-        <button type="button" data-job-preset="age-14" aria-pressed="false">Minimum age 14+</button>
-        <button type="button" data-job-preset="age-15" aria-pressed="false">Minimum age 15+</button>
-        <button type="button" data-job-preset="teen" aria-pressed="false">Minimum age 16+</button>
-        <button type="button" data-job-preset="first-job" aria-pressed="false">First job</button>
-        <button type="button" data-job-preset="part-time" aria-pressed="false">Part-time</button>
-        <button type="button" data-job-preset="pay-listed" aria-pressed="false">Pay listed</button>
-        <details class="quick-path-more">
-          <summary>More quick paths</summary>
-          <div>
-            <button id="teenStarterModeButton" type="button" aria-pressed="false">Teen starter mode</button>
-            <button type="button" data-job-preset="remote" aria-pressed="false">Remote</button>
-            <button type="button" data-job-preset="recent" aria-pressed="false">Posted this week</button>
-            <button type="button" data-job-preset="accommodation" aria-pressed="false">Accommodation details</button>
-            <button type="button" data-job-preset="direct-apply" aria-pressed="false">Apply on PathForge</button>
-          </div>
-        </details>
-        <button id="resetQuickJobPresetsButton" class="quick-path-reset" type="button" disabled>Clear quick paths</button>
+      <div class="job-quick-path-controls">
+        <div class="job-quick-path-buttons">
+          <button type="button" data-job-preset="teen" aria-pressed="false">Teen-friendly jobs</button>
+          <button type="button" data-job-preset="first-job" aria-pressed="false">First job</button>
+          <button type="button" data-job-preset="part-time" aria-pressed="false">Part-time</button>
+          <button type="button" data-job-preset="pay-listed" aria-pressed="false">Pay listed</button>
+        </div>
+        <div class="job-quick-path-actions">
+          <details class="quick-path-more">
+            <summary>More quick paths</summary>
+            <div class="quick-path-extra-options">
+              <button type="button" data-job-preset="remote" aria-pressed="false">Remote</button>
+              <button type="button" data-job-preset="recent" aria-pressed="false">Posted this week</button>
+              <button type="button" data-job-preset="accommodation" aria-pressed="false">Accommodation details</button>
+            </div>
+          </details>
+          <button id="resetQuickJobPresetsButton" class="quick-path-reset" type="button" disabled>Clear quick paths</button>
+        </div>
       </div>
     </section>
 
@@ -166,7 +167,7 @@
           <legend>Location and schedule</legend>
           <p>Choose where and when you can work.</p>
           <div class="job-filter-group-grid">
-            <label class="job-filter-field" for="locationMatchFilter"><span>Location distance</span><select id="locationMatchFilter"><option value="nearby">Include nearby areas</option><option value="exact">Exact city or ZIP only</option></select></label>
+            <label class="job-filter-field" for="locationMatchFilter"><span>Location matching</span><select id="locationMatchFilter"><option value="nearby">Match listed place text</option><option value="exact">Require exact place</option></select></label>
             <label class="job-filter-field" for="employmentTypeFilter"><span>Schedule</span><select id="employmentTypeFilter"><option value="all">Any schedule</option><option value="full-time">Full-time</option><option value="part-time">Part-time</option></select></label>
             <label class="job-filter-field" for="remoteFilter"><span>Work setting</span><select id="remoteFilter"><option value="all">Any work setting</option><option value="onsite">On-site</option><option value="hybrid">Hybrid</option><option value="remote">Remote</option></select></label>
             <label class="job-filter-field" for="remoteEligibilityFilter"><span>Where remote work is allowed</span><select id="remoteEligibilityFilter"><option value="all">Any stated area</option><option value="us">United States</option><option value="anywhere">Anywhere</option></select></label>
@@ -174,12 +175,12 @@
         </fieldset>
         <fieldset class="job-filter-group">
           <legend>Role fit</legend>
-          <p>Narrow results by field, experience, or the applicant age stated by the employer.</p>
+          <p>Narrow results by field, experience, or teen suitability.</p>
           <div class="job-filter-group-grid">
             <label class="job-filter-field" for="queryModeFilter"><span>Search matching</span><select id="queryModeFilter"><option value="broad">Include related matches</option><option value="strict">Strict title, employer, or field matches</option></select></label>
             <label class="job-filter-field" for="categoryFilter"><span>Job field</span><select id="categoryFilter"><option value="all">All job fields</option></select></label>
             <label class="job-filter-field" for="experienceFilter"><span>Experience</span><select id="experienceFilter"><option value="all">Any experience level</option><option value="first-job">First job — no career credentials</option><option value="entry-level">Early career — credentials may apply</option><option value="experienced">Experienced</option></select></label>
-            <label class="job-filter-field" for="ageFitFilter"><span>Employer minimum age</span><select id="ageFitFilter"><option value="all">Any stated minimum age</option><option value="age-14">Minimum age 14+</option><option value="age-15">Minimum age 15+</option><option value="age-16-17">Minimum age 16+</option><option value="age-18-plus">Minimum age 18+</option></select></label>
+            <label class="job-filter-field" for="ageFitFilter"><span>Age suitability</span><select id="ageFitFilter"><option value="all">Any age suitability</option><option value="teen">Teen-friendly jobs</option><option value="age-18-plus">Minimum age 18+</option></select></label>
           </div>
         </fieldset>
         <fieldset class="job-filter-group">
@@ -188,7 +189,7 @@
           <div class="job-filter-group-grid">
             <label class="job-filter-field" for="datePostedFilter"><span>Date posted</span><select id="datePostedFilter"><option value="all">Any time</option><option value="1">Past 24 hours</option><option value="7">Past 7 days</option><option value="30">Past 30 days</option></select></label>
             <label class="job-filter-field" for="listingQualityFilter"><span>Information included</span><select id="listingQualityFilter"><option value="all">Any listing details</option><option value="pay">Pay information</option><option value="deadline">Application deadline</option><option value="accommodation">Accommodation information</option><option value="complete">More complete listings</option></select></label>
-            <label class="job-filter-field" for="applicationFeatureFilter"><span>Application process</span><select id="applicationFeatureFilter"><option value="all">Any application process</option><option value="direct_apply">Apply in PathForge</option><option value="no_cover_letter">No cover letter required</option><option value="accommodation_contact">Accommodation contact included</option></select></label>
+            <label class="job-filter-field" for="applicationFeatureFilter"><span>Application process</span><select id="applicationFeatureFilter"><option value="all">Any application process</option><option value="no_cover_letter">No cover letter required</option><option value="accommodation_contact">Accommodation contact included</option></select></label>
             <label class="job-filter-field" for="minimumPayFilter"><span>Minimum annual pay</span><input id="minimumPayFilter" type="number" min="0" max="10000000" step="1000" inputmode="numeric" placeholder="Example: 50000"></label>
             <label class="job-filter-field" for="excludeTermsFilter"><span>Words to leave out</span><input id="excludeTermsFilter" type="text" maxlength="200" placeholder="Example: travel, weekends" aria-describedby="excludeTermsHelp"><small id="excludeTermsHelp">Separate multiple words with commas.</small></label>
           </div>
@@ -196,7 +197,7 @@
         <fieldset class="job-exclusion-filters"><legend>Job types to hide</legend><p>These choices stay active until you clear them.</p><label><input type="checkbox" name="jobExclusion" value="senior"> Senior or management roles</label><label><input type="checkbox" name="jobExclusion" value="staffing"> Staffing-agency listings</label><label><input type="checkbox" name="jobExclusion" value="commission"> Commission-only or 1099 work</label><label><input type="checkbox" name="jobExclusion" value="clearance"> Security-clearance roles</label><label><input type="checkbox" name="jobExclusion" value="unpaid"> Unpaid roles</label></fieldset>
         <div class="advanced-filter-actions"><button id="restoreHiddenJobsButton" class="restore-hidden-jobs-button" type="button">Restore Hidden Jobs</button></div>
       </div>
-      <p id="teenJobFilterGuidance" class="teen-job-filter-guidance" hidden><strong>How minimum ages work:</strong> A minimum age is the youngest age the employer says it hires—not the only eligible age. Older applicants can apply too. Always confirm current requirements and local work-permit rules.</p>
+      <p id="teenJobFilterGuidance" class="teen-job-filter-guidance" hidden><strong>How teen-friendly results work:</strong> PathForge includes jobs with an employer-stated minimum age of 14–17 and carefully classified starter roles whose postings do not state an age. Cards label that difference. Confirm eligibility and local work-permit rules before applying.</p>
     </details>
 
     <p
@@ -219,7 +220,7 @@
     <details id="jobSearchTransparency" class="job-search-transparency">
       <summary>
         <span>How this search works</span>
-        <strong id="jobSearchTransparencySummary">Broad match · Nearby areas</strong>
+        <strong id="jobSearchTransparencySummary">Related terms included · Listed place matching</strong>
       </summary>
       <ul id="jobSearchTransparencyDetails">
         <li>PathForge uses the search terms and filters shown on this page.</li>
@@ -243,21 +244,26 @@
       </div>
     </div>
 
-    <p id="careerOneStopAttribution" class="careeronestop-attribution" hidden>
-      Job listing data supplied by CareerOneStop. CareerOneStop is sponsored by
-      the U.S. Department of Labor, Employment and Training Administration, and
-      developed by the Minnesota Department of Employment and Economic Development.
-    </p>
-    <p id="himalayasAttribution" class="careeronestop-attribution" hidden>
-      Remote-only job listings supplied by
-      <a href="https://himalayas.app" target="_blank" rel="noopener noreferrer">Himalayas</a>.
-      Apply links open the corresponding Himalayas listing. Himalayas currently
-      limits use of its services to people age 18 or older.
-    </p>
-    <p id="jobOpportunitiesAttribution" class="careeronestop-attribution" hidden>
-      Data: <a href="https://jobopportunitiesapi.org" target="_blank" rel="noopener noreferrer">Job Opportunities API</a>.
-      Listings link to the employer's application page.
-    </p>
+    <details id="jobSourceNotes" class="job-source-notes" hidden>
+      <summary>About these job sources</summary>
+      <div>
+        <p id="careerOneStopAttribution" class="careeronestop-attribution" hidden>
+          Job listing data supplied by CareerOneStop. CareerOneStop is sponsored by
+          the U.S. Department of Labor, Employment and Training Administration, and
+          developed by the Minnesota Department of Employment and Economic Development.
+        </p>
+        <p id="himalayasAttribution" class="careeronestop-attribution" hidden>
+          Remote-only job listings supplied by
+          <a href="https://himalayas.app" target="_blank" rel="noopener noreferrer">Himalayas</a>.
+          Apply links open the corresponding Himalayas listing. Himalayas currently
+          limits use of its services to people age 18 or older.
+        </p>
+        <p id="jobOpportunitiesAttribution" class="careeronestop-attribution" hidden>
+          Data: <a href="https://jobopportunitiesapi.org" target="_blank" rel="noopener noreferrer">Job Opportunities API</a>.
+          Listings link to the employer's application page.
+        </p>
+      </div>
+    </details>
 
   </section>
 
@@ -480,8 +486,8 @@
   </div>
 </section>
 
-  <script src="pathforge-core.js?v=20261109-v155"></script>
-<script src="script.js?v=20261109-v155"></script>
+<script src="pathforge-core.js?v=20261201-v172"></script>
+<script src="script.js?v=20261201-v172"></script>
 <footer class="home-footer">
   <div class="home-footer-brand">
     <a class="nav-brand" href="index.html" aria-label="PathForge home">

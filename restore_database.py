@@ -10,7 +10,8 @@ from database import DB_NAME, resolve_database_path
 
 
 def validate_backup(path):
-    connection = sqlite3.connect(f"file:{path.as_posix()}?mode=ro", uri=True)
+    resolved = Path(path).resolve()
+    connection = sqlite3.connect(f"{resolved.as_uri()}?mode=ro", uri=True)
     try:
         if connection.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
             raise RuntimeError("The selected backup failed SQLite integrity validation.")

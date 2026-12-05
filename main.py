@@ -19,7 +19,11 @@ from html import unescape, escape
 from xml.etree import ElementTree
 
 import auth as auth_service
-from app_config import apply_security_headers, configure_http_middleware
+from app_config import (
+    apply_security_headers,
+    configure_http_middleware,
+    validate_production_origins,
+)
 from auth_routes import create_auth_router
 from database import DB_NAME, get_connection, initialize_database
 from job_discovery import age_eligibility, discover_jobs
@@ -74,6 +78,12 @@ configured_origins = [
     for origin in os.environ.get("PATHFORGE_ALLOWED_ORIGINS", "").split(",")
     if origin.strip()
 ]
+if IS_PRODUCTION:
+    if not configured_origins:
+        raise RuntimeError(
+            "PATHFORGE_ALLOWED_ORIGINS is required in production"
+        )
+    configured_origins = validate_production_origins(configured_origins)
 configure_http_middleware(
     app,
     IS_PRODUCTION,
@@ -568,7 +578,7 @@ def validate_saved_search_input(saved_search):
         raise HTTPException(status_code=400, detail="Invalid location match mode.")
     if values["remote_eligibility"] not in {"all", "us", "anywhere"}:
         raise HTTPException(status_code=400, detail="Invalid remote eligibility.")
-    if values["age_fit"] not in {"all", "age-14", "age-15", "age-16-17", "age-18-plus"}:
+    if values["age_fit"] not in {"all", "teen", "age-14", "age-15", "age-16-17", "age-18-plus"}:
         raise HTTPException(status_code=400, detail="Invalid age fit.")
     if values["date_posted"] not in {"all", "1", "3", "7", "14", "30", "60", "90"}:
         raise HTTPException(status_code=400, detail="Invalid posting age.")

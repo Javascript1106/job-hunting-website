@@ -35,7 +35,7 @@ class MajorEmployerSourceTests(unittest.TestCase):
             (PROJECT_ROOT / "job_sources.json").read_text(encoding="utf-8")
         )
         cvs = next(
-            entry for entry in configuration["workday"]
+            entry for entry in configuration["phenom"]
             if entry["employer"] == "CVS Health"
         )
         primark = next(
@@ -43,10 +43,10 @@ class MajorEmployerSourceTests(unittest.TestCase):
             if entry["employer"] == "Primark"
         )
         self.assertEqual(cvs["country_codes"], ["US"])
-        self.assertLessEqual(cvs["max_jobs"], cvs["detail_scan_limit"])
-        self.assertLessEqual(cvs["detail_workers"], 6)
+        self.assertEqual(cvs["base_url"], "https://jobs.cvshealth.com")
+        self.assertLessEqual(cvs["page_size"], 50)
+        self.assertLessEqual(cvs["max_jobs"], 1000)
         self.assertLessEqual(primark["max_jobs"], primark["detail_scan_limit"])
-        self.assertFalse(cvs["confirmed_teen_only"])
         self.assertFalse(primark["confirmed_teen_only"])
 
     def test_new_teen_employers_are_us_only_and_bounded(self):

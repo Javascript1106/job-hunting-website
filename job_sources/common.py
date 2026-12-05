@@ -55,14 +55,16 @@ def fetch_json(url, headers=None, timeout=30, retries=3, max_bytes=MAX_JSON_BYTE
                     raise RuntimeError("job source response exceeded the safe size limit")
                 return json.loads(payload.decode("utf-8"))
         except HTTPError as error:
-            retryable = error.code in {429, 502, 503, 504}
+            status_code = error.code
+            retryable = status_code in {429, 502, 503, 504}
+            retry_after = (error.headers or {}).get("Retry-After")
+            error.close()
             if retryable and attempt < retries:
-                retry_after = (error.headers or {}).get("Retry-After")
                 delay = float(retry_after) if str(retry_after or "").isdigit() else 2 ** attempt
                 time.sleep(min(max(delay, 0.25), 30))
                 continue
             raise RuntimeError(
-                f"HTTP {error.code} returned by {urlparse(url).netloc}"
+                f"HTTP {status_code} returned by {urlparse(url).netloc}"
             ) from error
         except URLError as error:
             raise RuntimeError(

@@ -84,6 +84,26 @@ class AuthenticationApiIntegrationTests(unittest.TestCase):
         self.assertEqual(self.client.post("/logout").status_code, 200)
         self.assertEqual(self.client.get("/me").status_code, 401)
 
+    def test_account_identifiers_are_bounded_and_case_insensitive(self):
+        invalid_usernames = ("ab", "has spaces", "x" * 41, "-starts-with-symbol")
+        for username in invalid_usernames:
+            with self.subTest(username=username):
+                self.assertEqual(self.register(username=username).status_code, 422)
+
+        self.assertEqual(
+            self.register(username="Showcase.User", email="Showcase@Example.com").status_code,
+            200,
+        )
+        duplicate = self.register(
+            username="showcase.user", email="different@example.com"
+        )
+        self.assertEqual(duplicate.status_code, 400)
+        case_insensitive_login = self.client.post("/login", json={
+            "identifier": "SHOWCASE.USER",
+            "password": VALID_PASSWORD,
+        })
+        self.assertEqual(case_insensitive_login.status_code, 200)
+
     def test_optional_session_status_is_quiet_for_public_pages(self):
         signed_out = self.client.get("/session-status")
         self.assertEqual(signed_out.status_code, 200)
